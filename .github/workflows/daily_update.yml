@@ -1,44 +1,39 @@
 name: EDINET Daily Auto Update
 
 on:
-schedule:
-# 毎日 日本時間 19:00（UTC 10:00）に自動実行
-- cron: '0 10 * * 1-5'
-
-GitHubの画面から手動でテスト実行できるようにするボタンを有効化
-
-workflow_dispatch:
+  schedule:
+    - cron: '0 10 * * 1-5'
+  workflow_dispatch:
 
 permissions:
-contents: write
+  contents: write
 
 jobs:
-update-data:
-runs-on: ubuntu-latest
-steps:
-- name: 1. リポジトリのコードを取得
-uses: actions/checkout@v4
+  update-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 1. Checkout code
+        uses: actions/checkout@v4
 
-  - name: 2. Pythonの実行環境を準備
-    uses: actions/setup-python@v5
-    with:
-      python-version: '3.11'
+      - name: 2. Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
 
-  - name: 3. 必要なライブラリをインストール
-    run: |
-      pip install requests python-dotenv
+      - name: 3. Install dependencies
+        run: |
+          pip install requests python-dotenv
 
-  - name: 4. EDINETから最新データを自動収集
-    env:
-      # GitHubの暗号化金庫（Secrets）からAPIキーを安全に読み込む
-      EDINET_API_KEY: ${{ secrets.EDINET_API_KEY }}
-    run: |
-      python edinet_fetcher.py
+      - name: 4. Run EDINET fetcher
+        env:
+          EDINET_API_KEY: ${{ secrets.EDINET_API_KEY }}
+        run: |
+          python edinet_fetcher.py
 
-  - name: 5. 更新されたデータを自動保存（コミット＆プッシュ）
-    run: |
-      git config --local user.email "github-actions[bot]@users.noreply.github.com"
-      git config --local user.name "github-actions[bot]"
-      git add edinet_database.json reports_data.js
-      git diff --quiet && git diff --staged --quiet || git commit -m "📊 最新のEDINET財務データを自動更新"
-      git push
+      - name: 5. Commit and push updated data
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add edinet_database.json reports_data.js
+          git diff --quiet && git diff --staged --quiet || git commit -m "Auto update EDINET data"
+          git push
