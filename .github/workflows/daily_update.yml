@@ -1,39 +1,46 @@
-name: EDINET Daily Auto Update
+name: Daily Japan Stock Screener Update
 
 on:
+  # 平日（月〜金）の日本時間 19:00（＝UTC 10:00）に自動実行
   schedule:
     - cron: '0 10 * * 1-5'
+  # GitHubの「Actions」タブからいつでも手動テスト実行できるスイッチ
   workflow_dispatch:
 
+# リポジトリ内の data/stocks.json を自動更新するための書き込み権限
 permissions:
   contents: write
 
 jobs:
-  update-data:
+  update-stocks:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+
     steps:
-      - name: 1. Checkout code
+      - name: リポジトリを取得
         uses: actions/checkout@v4
 
-      - name: 2. Setup Python
+      - name: Python 3.11 をセットアップ
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
-      - name: 3. Install dependencies
+      - name: 必要なライブラリをインストール
         run: |
-          pip install requests python-dotenv
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
 
-      - name: 4. Run EDINET fetcher
-        env:
-          EDINET_API_KEY: ${{ secrets.EDINET_API_KEY }}
-        run: |
-          python edinet_fetcher.py
+      - name: 日本株データ（約265社）を自動取得
+        run: python fetch_stocks.py
 
-      - name: 5. Commit and push updated data
+      - name: 最新データをGitHubへ自動反映（機密情報・個人情報なし）
         run: |
-          git config --local user.email "github-actions[bot]@users.noreply.github.com"
-          git config --local user.name "github-actions[bot]"
-          git add edinet_database.json reports_data.js
-          git diff --quiet && git diff --staged --quiet || git commit -m "Auto update EDINET data"
-          git push
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/stocks.json
+          if git diff --staged --quiet; then
+            echo "データに変更がないためコミットをスキップしました。"
+          else
+            git commit -m "chore: update stock screener data ($(date -u +'%Y-%m-%d'))"
+            git push
+          fi

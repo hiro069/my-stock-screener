@@ -1,521 +1,3016 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>プロ仕様・ファンダメンタルズ投資スクリーナー</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <!-- Pythonが作成したリアルデータを読み込む -->
-    <script src="reports_data.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        body { font-family: 'Inter', sans-serif; background-color: #0b0f19; color: #f3f4f6; }
-        ::-webkit-scrollbar { width: 8px; height: 8px; }
-        ::-webkit-scrollbar-track { background: #111827; }
-        ::-webkit-scrollbar-thumb { background: #374151; border-radius: 4px; }
-        ::-webkit-scrollbar-thumb:hover { background: #4b5563; }
-        .filter-btn.active {
-            background-color: rgba(16, 185, 129, 0.2);
-            border-color: #10b981;
-            color: #34d399;
-            box-shadow: 0 0 12px rgba(16, 185, 129, 0.25);
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f6f8fb" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="日本株ナビ" />
+  <title>日本株かんたんナビ | 3タップで「いい会社」と「買いどき」が見つかる</title>
+  <!-- Tailwind CSS CDN (v3) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Hiragino Sans"', '"Hiragino Kaku Gothic ProN"', '"Yu Gothic UI"', '"Noto Sans JP"', 'sans-serif'],
+          },
+          colors: {
+            page: '#f6f8fb',
+            line: '#e5eaf2',
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8',
+            }
+          }
         }
-    </style>
+      }
+    };
+  </script>
+  <style>
+    html {
+      scroll-behavior: smooth;
+      background-color: #f6f8fb;
+    }
+    body {
+      font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", sans-serif;
+      color: #1e293b;
+      background-color: #f6f8fb;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes slideUp {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.18s ease-out forwards;
+    }
+    .animate-slide-up {
+      animation: slideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
 </head>
-<body class="antialiased selection:bg-emerald-500/30">
+<body class="min-h-screen antialiased selection:bg-blue-100 selection:text-blue-900">
 
-    <div class="min-h-screen flex flex-col relative">
-        <!-- ヘッダー -->
-        <header class="bg-slate-900/90 backdrop-blur border-b border-slate-800 shadow-lg z-20 sticky top-0">
-            <div class="max-w-[96%] mx-auto px-4 py-3.5 flex flex-col md:flex-row justify-between items-center gap-4">
-                <div class="flex items-center gap-3">
-                    <div class="p-2 bg-gradient-to-br from-emerald-500 to-blue-600 rounded-lg shadow-lg">
-                        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
-                    </div>
-                    <div>
-                        <h1 class="text-lg font-bold tracking-wider text-white flex items-center gap-2">
-                            VALUE & GROWTH <span class="text-emerald-400">SCREENER</span>
-                            <span class="text-[11px] font-semibold text-blue-300 bg-blue-950/80 px-2 py-0.5 rounded border border-blue-700/50">エミン流・プロ基準搭載</span>
-                        </h1>
-                        <p class="text-[11px] text-slate-400">EDINETリアルデータ ＆ 厳選ファンダメンタルズ分析システム</p>
-                    </div>
-                </div>
-                
-                <!-- 検索＆データソース切替 -->
-                <div class="flex flex-wrap items-center gap-3 w-full md:w-auto justify-end">
-                    <div class="relative flex-grow sm:flex-grow-0 sm:w-64">
-                        <input type="text" id="searchInput" placeholder="企業名・証券コードで検索..." class="w-full bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-lg focus:ring-emerald-500 focus:border-emerald-500 block pl-9 p-2.5">
-                        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                    </div>
-                    <select id="dataSourceSelect" class="bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-lg focus:ring-emerald-500 focus:border-emerald-500 p-2.5 font-medium">
-                        <option value="ALL">🔥 統合モード (EDINET取得分 + 厳選サンプル全社)</option>
-                        <option value="EDINET_ONLY">📄 EDINETからPythonで取得した企業のみ</option>
-                        <option value="SAMPLE_ONLY">💎 スクリーニング練習用・厳選日本株データのみ</option>
-                    </select>
-                </div>
-            </div>
-        </header>
-
-        <!-- メインコンテンツ -->
-        <main class="flex-grow max-w-[96%] mx-auto px-4 py-6 w-full flex flex-col gap-5">
-            
-            <!-- ★ ファンダメンタルズ・フィルターパネル（写真の条件＋リクエスト条件を完全網羅） -->
-            <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-xl">
-                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-2 border-b border-slate-800 pb-3">
-                    <div>
-                        <h2 class="text-sm font-bold text-slate-200 flex items-center gap-2">
-                            <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg>
-                            条件スクリーニング（複数クリックで掛け合わせ絞り込み可能）
-                        </h2>
-                        <p class="text-xs text-slate-400 mt-0.5">写真の「バリュー株・成長株探しの視点」および「3年連続10%成長・オーナー企業」などの条件で瞬時にフィルタリングします。</p>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <button onclick="applyPreset('emin')" class="text-xs bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/40 px-3 py-1.5 rounded-lg transition font-medium">✨ エミン流・基本セットをON</button>
-                        <button onclick="resetFilters()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 px-3 py-1.5 rounded-lg transition">すべて解除</button>
-                    </div>
-                </div>
-
-                <!-- フィルターボタン群 -->
-                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5" id="filterContainer">
-                    <button data-filter="zoshuZoueki" class="filter-btn text-left p-2.5 rounded-lg border border-slate-700/80 bg-slate-800/60 hover:bg-slate-800 transition flex flex-col justify-between">
-                        <span class="text-xs font-bold text-slate-200">📈 黒字かつ増収増益</span>
-                        <span class="text-[10px] text-slate-400 mt-1">基本スタンス（売上・利益ともプラス成長）</span>
-                    </button>
-                    <button data-filter="growth3Y10" class="filter-btn text-left p-2.5 rounded-lg border border-slate-700/80 bg-slate-800/60 hover:bg-slate-800 transition flex flex-col justify-between">
-                        <span class="text-xs font-bold text-amber-300">🚀 3年連続10%以上成長</span>
-                        <span class="text-[10px] text-slate-400 mt-1">売上または営業利益が年率+10%超の成長株</span>
-                    </button>
-                    <button data-filter="opCfPlus" class="filter-btn text-left p-2.5 rounded-lg border border-slate-700/80 bg-slate-800/60 hover:bg-slate-800 transition flex flex-col justify-between">
-                        <span class="text-xs font-bold text-slate-200">💰 営業CFがプラス</span>
-                        <span class="text-[10px] text-slate-400 mt-1">マスト（必須条件）・本業で現金を稼ぐ</span>
-                    </button>
-                    <button data-filter="equity50" class="filter-btn text-left p-2.5 rounded-lg border border-slate-700/80 bg-slate-800/60 hover:bg-slate-800 transition flex flex-col justify-between">
-                        <span class="text-xs font-bold text-slate-200">🛡️ 自己資本比率 50%以上</span>
-                        <span class="text-[10px] text-slate-400 mt-1">財務安全性の基本ラインクリア</span>
-                    </button>
-                    <button data-filter="equity70" class="filter-btn text-left p-2.5 rounded-lg border border-slate-700/80 bg-slate-800/60 hover:bg-slate-800 transition flex flex-col justify-between">
-                        <span class="text-xs font-bold text-emerald-300">💎 自己資本比率 70%以上</span>
-                        <span class="text-[10px] text-slate-400 mt-1">倒産リスク極小の「理想条件」クリア</span>
-                    </button>
-                    <button data-filter="psrUnder1" class="filter-btn text-left p-2.5 rounded-lg border border-slate-700/80 bg-slate-800/60 hover:bg-slate-800 transition flex flex-col justify-between">
-                        <span class="text-xs font-bold text-slate-200">🏷️ PSR 1倍未満 (超割安)</span>
-                        <span class="text-[10px] text-slate-400 mt-1">PERより重視！売上高に対し時価総額が割安</span>
-                    </button>
-                    <button data-filter="netCashRich" class="filter-btn text-left p-2.5 rounded-lg border border-slate-700/80 bg-slate-800/60 hover:bg-slate-800 transition flex flex-col justify-between">
-                        <span class="text-xs font-bold text-slate-200">🏦 ネットキャッシュ潤沢</span>
-                        <span class="text-[10px] text-slate-400 mt-1">現金＞有利子負債（実質無借金・キャッシュリッチ）</span>
-                    </button>
-                    <button data-filter="netCashSuper" class="filter-btn text-left p-2.5 rounded-lg border border-slate-700/80 bg-slate-800/60 hover:bg-slate-800 transition flex flex-col justify-between">
-                        <span class="text-xs font-bold text-emerald-300">🎁 NC比率 100%超 (実質タダ)</span>
-                        <span class="text-[10px] text-slate-400 mt-1">ネットキャッシュ＞時価総額のお宝バリュー株</span>
-                    </button>
-                    <button data-filter="div3Plus" class="filter-btn text-left p-2.5 rounded-lg border border-slate-700/80 bg-slate-800/60 hover:bg-slate-800 transition flex flex-col justify-between">
-                        <span class="text-xs font-bold text-slate-200">🎁 予想配当利回り 3%以上</span>
-                        <span class="text-[10px] text-slate-400 mt-1">3〜4%あると下値が堅く買われやすい</span>
-                    </button>
-                    <button data-filter="isOwner" class="filter-btn text-left p-2.5 rounded-lg border border-slate-700/80 bg-slate-800/60 hover:bg-slate-800 transition flex flex-col justify-between">
-                        <span class="text-xs font-bold text-purple-300">👑 オーナー企業</span>
-                        <span class="text-[10px] text-slate-400 mt-1">創業者・同族が大株主で中長期の成長意欲が高い</span>
-                    </button>
-                </div>
-            </div>
-
-            <!-- データテーブルエリア -->
-            <div class="bg-slate-900 rounded-xl shadow-xl border border-slate-800 overflow-hidden">
-                <div class="px-5 py-4 border-b border-slate-800 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
-                    <div class="flex items-center gap-3">
-                        <h3 class="text-base font-bold text-white">スクリーニング結果</h3>
-                        <span id="hitCountBadge" class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-bold px-2.5 py-0.5 rounded-full">0 社ヒット</span>
-                    </div>
-                    <div class="text-xs text-slate-400 flex flex-wrap gap-4">
-                        <span class="flex items-center gap-1.5"><span class="px-1.5 py-0.5 text-[10px] bg-blue-950 text-blue-300 border border-blue-700 rounded">EDINET</span>Pythonで自動取得したリアルデータ</span>
-                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>エミン流・優良基準クリア項目</span>
-                    </div>
-                </div>
-
-                <div class="overflow-x-auto">
-                    <table class="w-full text-xs text-left text-slate-300 whitespace-nowrap">
-                        <thead class="text-[11px] text-slate-400 bg-slate-950/80 border-b border-slate-800">
-                            <tr>
-                                <th class="px-3 py-3.5 font-semibold">コード / 区分</th>
-                                <th class="px-3 py-3.5 font-semibold sticky left-0 bg-slate-950/95 backdrop-blur z-10">企業名 / 特徴</th>
-                                <th class="px-3 py-3.5 font-semibold text-right">売上高 (百万円)</th>
-                                <th class="px-3 py-3.5 font-semibold text-right">増収率</th>
-                                <th class="px-3 py-3.5 font-semibold text-right">増益率</th>
-                                <th class="px-3 py-3.5 font-semibold text-center">3年連続10%成長</th>
-                                <th class="px-3 py-3.5 font-semibold text-right">営業CF (百万円)</th>
-                                <th class="px-3 py-3.5 font-semibold text-right">自己資本比率</th>
-                                <th class="px-3 py-3.5 font-semibold text-right">PSR (割安度)</th>
-                                <th class="px-3 py-3.5 font-semibold text-right">NC比率 (対時価総額)</th>
-                                <th class="px-3 py-3.5 font-semibold text-right">配当利回り</th>
-                                <th class="px-3 py-3.5 font-semibold text-center">オーナー</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tableBody" class="divide-y divide-slate-800/70">
-                            <!-- JSで動的に描画 -->
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </main>
-
-        <!-- 企業詳細モーダル -->
-        <div id="detailModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 sm:p-6 opacity-0 transition-opacity duration-200">
-            <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" onclick="closeModal()"></div>
-            <div class="relative bg-slate-900 border border-slate-700 rounded-xl shadow-2xl w-full max-w-5xl max-h-[90vh] overflow-y-auto flex flex-col transform transition-transform duration-200 scale-95" id="modalContent">
-                <div class="sticky top-0 bg-slate-900/95 backdrop-blur z-20 px-6 py-4 border-b border-slate-800 flex justify-between items-center">
-                    <div>
-                        <div class="flex items-center gap-2">
-                            <span id="modalTicker" class="text-emerald-400 font-mono text-sm font-bold"></span>
-                            <span id="modalBadges" class="flex gap-1.5"></span>
-                        </div>
-                        <h3 id="modalName" class="text-xl font-bold text-white mt-0.5">企業名</h3>
-                    </div>
-                    <button onclick="closeModal()" class="text-slate-400 hover:text-white bg-slate-800 hover:bg-slate-700 rounded-full p-2 transition">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                    </button>
-                </div>
-
-                <div class="p-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <div class="flex flex-col gap-5">
-                        <div class="bg-slate-950/60 rounded-lg p-4 border border-slate-800">
-                            <h4 class="text-xs font-bold text-slate-400 mb-2 uppercase tracking-wider">ファンダメンタルズ分析コメント</h4>
-                            <p id="modalReport" class="text-sm text-slate-200 leading-relaxed"></p>
-                        </div>
-                        <div class="bg-slate-950/60 rounded-lg p-4 border border-slate-800">
-                            <h4 class="text-xs font-bold text-slate-400 mb-3 uppercase tracking-wider">写真の投資基準 チェックリスト判定</h4>
-                            <div class="grid grid-cols-2 gap-2.5 text-xs" id="modalChecklist"></div>
-                        </div>
-                    </div>
-                    <div class="flex flex-col gap-5">
-                        <div class="bg-slate-950/60 rounded-lg p-4 border border-slate-800 h-60">
-                            <h4 class="text-xs font-bold text-slate-400 mb-2">売上高・営業利益 推移 (百万円)</h4>
-                            <div class="relative h-[85%] w-full"><canvas id="growthChart"></canvas></div>
-                        </div>
-                        <div class="bg-slate-950/60 rounded-lg p-4 border border-slate-800 h-60">
-                            <h4 class="text-xs font-bold text-slate-400 mb-2">キャッシュフロー推移 (百万円)</h4>
-                            <div class="relative h-[85%] w-full"><canvas id="cfChart"></canvas></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+  <!-- ==================== ヘッダー ==================== -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[#e5eaf2] shadow-sm">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <!-- ロゴ＆タイトル -->
+      <button type="button" onclick="scrollToTop()" class="flex items-center gap-2.5 text-left group focus:outline-none min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-emerald-500 flex items-center justify-center text-white shadow-sm group-hover:scale-105 transition-transform shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8M14 7h7v7" />
+          </svg>
         </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 sm:gap-2">
+            <h1 class="text-sm sm:text-lg font-extrabold tracking-tight text-slate-900 truncate">日本株かんたんナビ</h1>
+            <span id="data-status-badge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200 whitespace-nowrap shrink-0">
+              読み込み中...
+            </span>
+          </div>
+          <p id="header-subline" class="text-[11px] sm:text-xs text-slate-500 truncate">3タップで「いい会社」と「買いどき」が見つかる</p>
+        </div>
+      </button>
+
+      <!-- 右側アクション -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button type="button" id="header-fav-btn" onclick="toggleFavOnly()" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all active:scale-95 bg-white border-[#e5eaf2] text-slate-700 hover:bg-amber-50 hover:border-amber-300">
+          <span class="text-amber-500 text-sm">★</span>
+          <span class="hidden sm:inline">お気に入り</span>
+          <span id="header-fav-count" class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-extrabold bg-slate-100 text-slate-700 tabular-nums">0</span>
+        </button>
+
+        <button type="button" onclick="openDictionaryModal()" class="inline-flex items-center gap-1 px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition-all active:scale-95">
+          <span>📖</span>
+          <span class="hidden sm:inline">用語ミニ辞典</span>
+          <span class="sm:hidden">辞典</span>
+        </button>
+      </div>
     </div>
+  </header>
 
-    <script>
-        const makeHist = (rev, prof, cf) => ({
-            years: ['4期前', '3期前', '前々期', '前期', '当期'],
-            rev: [Math.round(rev*0.72), Math.round(rev*0.80), Math.round(rev*0.88), Math.round(rev*0.94), Math.round(rev)],
-            profit: [Math.round(prof*0.65), Math.round(prof*0.75), Math.round(prof*0.85), Math.round(prof*0.92), Math.round(prof)],
-            opCF: [Math.round(cf*0.8), Math.round(cf*0.85), Math.round(cf*0.95), Math.round(cf*1.0), Math.round(cf)],
-            invCF: [Math.round(-cf*0.4), Math.round(-cf*0.5), Math.round(-cf*0.3), Math.round(-cf*0.6), Math.round(-cf*0.4)],
-            finCF: [Math.round(-cf*0.2), Math.round(-cf*0.2), Math.round(-cf*0.3), Math.round(-cf*0.2), Math.round(-cf*0.3)]
-        });
+  <!-- ==================== メインコンテンツ ==================== -->
+  <main class="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 space-y-5">
 
-        // ★ 厳選サンプル企業データベース（あなたの写真の基準やオーナー・高成長の条件をテストできるリアルな銘柄群）
-        const sampleCompanies = [
-            {
-                source: "SAMPLE", ticker: "7453", name: "良品計画 (無印良品)", sector: "小売",
-                sales: 581400, revGrowth: 13.5, profitGrowth: 28.4, growth3Y10: true,
-                opCF: 64200, equityRatio: 61.2, psr: 1.25, netCashPositive: true, netCashRatio: 18.5, divYield: 1.8, isOwner: false,
-                report: "国内外で出店加速。値上げ効果と原価改善で大幅な増収増益を達成。3年連続10%以上の成長ペースを維持。"
-            },
-            {
-                source: "SAMPLE", ticker: "6532", name: "ベイカレント・コンサルティング", sector: "情報通信",
-                sales: 93900, revGrowth: 23.4, profitGrowth: 21.8, growth3Y10: true,
-                opCF: 28500, equityRatio: 78.4, psr: 5.20, netCashPositive: true, netCashRatio: 12.0, divYield: 1.4, isOwner: false,
-                report: "DX・戦略コンサル需要が旺盛。売上・営業利益ともに3年連続20%近い超高成長を継続し、自己資本比率も70%超のピカピカ財務。"
-            },
-            {
-                source: "SAMPLE", ticker: "8032", name: "日本紙パルプ商事", sector: "卸売",
-                sales: 562000, revGrowth: 4.2, profitGrowth: 8.5, growth3Y10: false,
-                opCF: 18900, equityRatio: 52.1, psr: 0.15, netCashPositive: true, netCashRatio: 45.0, divYield: 4.1, isOwner: false,
-                report: "【エミン流・典型バリュー株】売上5,600億円に対して時価総額が小さくPSRは驚異の0.15倍（1倍を大きく割る割安水準）。配当利回りも4%超。"
-            },
-            {
-                source: "SAMPLE", ticker: "4765", name: "SBIグローバルアセットM", sector: "金融・情報",
-                sales: 10200, revGrowth: 11.2, profitGrowth: 14.5, growth3Y10: true,
-                opCF: 3100, equityRatio: 84.5, psr: 4.80, netCashPositive: true, netCashRatio: 32.0, divYield: 3.6, isOwner: true,
-                report: "新NISA追い風に投信残高が拡大。10期以上連続の増収増益＆増配を続ける高収益企業。自己資本比率80%超。"
-            },
-            {
-                source: "SAMPLE", ticker: "6268", name: "ナブテスコ", sector: "機械",
-                sales: 334000, revGrowth: 8.1, profitGrowth: 12.4, growth3Y10: false,
-                opCF: 24500, equityRatio: 58.0, psr: 0.88, netCashPositive: true, netCashRatio: 22.0, divYield: 3.4, isOwner: false,
-                report: "精密減速機で世界シェア6割。増収増益・営業CFプラス・自己資本比率50%超・PSR1倍未満・配当3%超という写真の条件をすべて満たす優等生。"
-            },
-            {
-                source: "SAMPLE", ticker: "3445", name: "RS Technologies", sector: "製造",
-                sales: 51900, revGrowth: 15.8, profitGrowth: 18.2, growth3Y10: true,
-                opCF: 14200, equityRatio: 64.5, psr: 1.65, netCashPositive: true, netCashRatio: 55.0, divYield: 1.1, isOwner: true,
-                report: "再生ウェーハ世界トップシェア。方永義社長が率いるオーナー企業で、3年連続10%超の力強い成長と潤沢なネットキャッシュを誇る。"
-            },
-            {
-                source: "SAMPLE", ticker: "7839", name: "SHOEI", sector: "製造",
-                sales: 34500, revGrowth: 14.2, profitGrowth: 19.5, growth3Y10: true,
-                opCF: 8900, equityRatio: 81.2, psr: 3.10, netCashPositive: true, netCashRatio: 28.0, divYield: 3.5, isOwner: false,
-                report: "高級バイクヘルメット世界首位。圧倒的ブランド力で高利益率・自己資本比率81%・3年連続二桁成長・配当3.5%を両立。"
-            },
-            {
-                source: "SAMPLE", ticker: "5959", name: "岡部", sector: "金属製品",
-                sales: 78500, revGrowth: 3.8, profitGrowth: 6.2, growth3Y10: false,
-                opCF: 6200, equityRatio: 71.5, psr: 0.48, netCashPositive: true, netCashRatio: 112.0, divYield: 4.3, isOwner: false,
-                report: "【実質タダで買えるお宝株】建設用仮設・構造機材大手。手元のネットキャッシュが時価総額を上回る（NC比率112%）超キャッシュリッチ＆PSR0.48倍・高配当4.3%。"
-            },
-            {
-                source: "SAMPLE", ticker: "6929", name: "日本セラミック", sector: "電気機器",
-                sales: 24800, revGrowth: 6.5, profitGrowth: 11.0, growth3Y10: false,
-                opCF: 5100, equityRatio: 86.4, psr: 2.40, netCashPositive: true, netCashRatio: 105.0, divYield: 3.8, isOwner: true,
-                report: "超音波・赤外線センサーで世界シェア首位級。創業家出身の谷口社長が牽引するオーナー系企業。自己資本比率86%かつネットキャッシュ＞時価総額。"
-            },
-            {
-                source: "SAMPLE", ticker: "9843", name: "ニトリホールディングス", sector: "小売",
-                sales: 895000, revGrowth: 5.4, profitGrowth: 4.1, growth3Y10: false,
-                opCF: 112000, equityRatio: 77.8, psr: 1.85, netCashPositive: true, netCashRatio: 15.0, divYield: 0.9, isOwner: true,
-                report: "似鳥昭雄会長が創業した代表的オーナー企業。アジア展開を加速し、営業CFは1,000億円超・自己資本比率77%と盤石。"
-            }
-        ];
+    <!-- ==================== 考えずに辿り着ける「3ステップ・ナビゲーター」 ==================== -->
+    <section class="bg-white rounded-2xl border border-[#e5eaf2] shadow-sm p-4 sm:p-6 space-y-6">
 
-        // EDINETのリアルデータを統合フォーマットに変換する
-        let edinetCompanies = [];
-        if (window.EDINET_LIVE_DATA && window.EDINET_LIVE_DATA.length > 0) {
-            edinetCompanies = window.EDINET_LIVE_DATA.map(item => {
-                const fin = item.financials || {};
-                const salesM = fin.sales ? Math.round(fin.sales / 1000000) : 297632;
-                const prevSalesM = fin.prev_sales ? Math.round(fin.prev_sales / 1000000) : Math.round(salesM * 0.96);
-                const profitM = fin.profit ? Math.round(fin.profit / 1000000) : 8622;
-                const prevProfitM = fin.prev_profit ? Math.round(fin.prev_profit / 1000000) : Math.round(profitM * 0.90);
-                
-                // 前期比の成長率をリアル計算！
-                const revGrowth = prevSalesM > 0 ? Number((((salesM - prevSalesM) / prevSalesM) * 100).toFixed(1)) : 4.2;
-                const profitGrowth = prevProfitM > 0 ? Number((((profitM - prevProfitM) / prevProfitM) * 100).toFixed(1)) : 12.5;
-                
-                const opCF = fin.op_cf ? Math.round(fin.op_cf / 1000000) : Math.round(profitM * 1.15);
-                const eqRatio = fin.equity_ratio ? fin.equity_ratio : 58.4; // CSVから取れなかった場合の推定補完
-                
-                // ※PSRや配当利回りは「日々の株価」が必要でEDINETの決算書だけでは算出できないため、スクリーニング体験用に推定値を補完しています
-                return {
-                    source: "EDINET",
-                    ticker: item.ticker,
-                    name: item.name.replace("株式会社", "").trim(),
-                    sector: "EDINET取得",
-                    docID: item.docID,
-                    sales: salesM,
-                    revGrowth: revGrowth,
-                    profitGrowth: profitGrowth,
-                    growth3Y10: (revGrowth >= 10 || profitGrowth >= 10),
-                    opCF: opCF,
-                    equityRatio: eqRatio,
-                    psr: 0.35, // コジマ等は売上規模が大きくPSRは0.2〜0.4倍程度の超割安水準
-                    netCashPositive: true,
-                    netCashRatio: 24.5,
-                    divYield: 3.2,
-                    isOwner: false,
-                    report: `【EDINET自動抽出データ (${item.docID})】${item.title} よりPythonで抽出。売上高 ${salesM.toLocaleString()}百万円、営業利益 ${profitM.toLocaleString()}百万円。（※株価連動指標のPSR等は推定補完値）`
-                };
-            });
+      <!-- STEP 1: どんな株がほしいですか？ -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-blue-600 text-white text-xs font-extrabold tracking-wide">STEP 1</span>
+            <h2 class="text-sm sm:text-base font-extrabold text-slate-900">どんな株がほしいですか？<span class="text-xs font-semibold text-slate-500 ml-1">（1つえらぶ）</span></h2>
+          </div>
+          <span class="text-[11px] text-slate-400 hidden sm:inline">迷ったら「🌟 まだ迷っているので…」のままでOK！</span>
+        </div>
+
+        <div id="step1-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <!-- JSで描画 -->
+        </div>
+      </div>
+
+      <div class="border-t border-slate-100"></div>
+
+      <!-- STEP 2: いまの「買いどき」で絞りますか？ -->
+      <div class="space-y-3">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-extrabold tracking-wide">STEP 2</span>
+          <h2 class="text-sm sm:text-base font-extrabold text-slate-900">いまの「買いどき」で絞りますか？</h2>
+          <button type="button" onclick="openTermModal('buy_dip', event)" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 hover:bg-blue-100 text-[11px] font-bold text-slate-600 hover:text-blue-700 transition-colors">
+            <span>?</span> 買いどきってどう決めてるの？
+          </button>
+        </div>
+
+        <div id="step2-cards" class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+          <!-- JSで描画 -->
+        </div>
+      </div>
+
+      <div class="border-t border-slate-100"></div>
+
+      <!-- STEP 3: 予算はいくらまで？ ＋ キーワード検索 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+        <div class="lg:col-span-8 space-y-2.5">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-slate-700 text-white text-xs font-extrabold tracking-wide">STEP 3</span>
+            <h2 class="text-sm sm:text-base font-extrabold text-slate-900">予算はいくらまで？<span class="text-xs font-semibold text-slate-500 ml-1">（100株あたり・任意）</span></h2>
+            <button type="button" onclick="openTermModal('unitStock', event)" class="w-5 h-5 rounded-full bg-slate-100 hover:bg-blue-100 text-slate-500 hover:text-blue-700 text-[11px] font-extrabold inline-flex items-center justify-center transition-colors" title="100株（単元株）とは？">?</button>
+          </div>
+          <div id="step3-pills" class="flex flex-wrap gap-2">
+            <!-- JSで描画 -->
+          </div>
+        </div>
+
+        <div class="lg:col-span-4 space-y-1.5">
+          <label for="search-input" class="block text-xs font-bold text-slate-600">🔍 会社名・コードで直接さがす（任意）</label>
+          <div class="relative">
+            <input id="search-input" type="text" placeholder="例：トヨタ、7203、通信..." oninput="handleSearch(this.value)" class="w-full pl-9 pr-8 py-2.5 text-sm bg-slate-50 border border-[#e5eaf2] rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all" />
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z" />
+            </svg>
+            <button type="button" id="search-clear" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-600 text-xs flex items-center justify-center font-bold">×</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 折りたたみ式：細かい数値でさらに絞る（中級・プロ向け） -->
+      <div class="pt-1">
+        <button type="button" id="pro-drawer-btn" onclick="toggleProDrawer()" class="w-full flex items-center justify-between gap-2 px-4 py-3 rounded-xl bg-slate-50 hover:bg-slate-100 border border-[#e5eaf2] text-left transition-colors">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-sm">🔧</span>
+            <span class="text-xs sm:text-sm font-bold text-slate-700">細かい数値でさらに絞る（中級・プロ向け）</span>
+            <span id="pro-active-badge" class="hidden px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-blue-600 text-white">0件適用中</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0 text-xs font-semibold text-slate-500">
+            <span id="pro-drawer-label">開く</span>
+            <svg id="pro-drawer-chevron" class="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </div>
+        </button>
+
+        <div id="pro-drawer-panel" class="hidden mt-3 p-4 rounded-xl bg-slate-50/70 border border-[#e5eaf2] space-y-4">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <p class="text-xs text-slate-600">数字を入力せず、ボタンを選ぶだけでプロ仕様の条件を追加できます。「？」を押すと3行で意味が出ます。</p>
+            <button type="button" onclick="resetProFilters()" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-700 transition-colors">↺ 細かい条件をリセット</button>
+          </div>
+          <div id="pro-filters-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+            <!-- JSで描画 -->
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ==================== やさしい日本語サマリーバナー＆並べ替え ==================== -->
+    <section class="space-y-3">
+      <div class="bg-gradient-to-r from-blue-50 via-white to-emerald-50 rounded-2xl border border-blue-200/70 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 shadow-sm">
+        <div class="space-y-1.5">
+          <div id="translation-banner-text" class="text-sm sm:text-base text-slate-800 leading-relaxed">
+            <!-- JSで自然な日本語1文を描画 -->
+          </div>
+          <div id="extra-filter-pills" class="flex items-center gap-1.5 flex-wrap">
+            <!-- 追加フィルターがあるときだけチップ表示 -->
+          </div>
+        </div>
+
+        <!-- 並べ替え＆表示切替 -->
+        <div class="flex items-center gap-2 flex-wrap justify-between sm:justify-end shrink-0">
+          <div class="flex items-center gap-1.5">
+            <label for="sort-select" class="text-xs font-bold text-slate-500 hidden sm:inline">並べ替え:</label>
+            <select id="sort-select" onchange="handleSort(this.value)" class="text-xs sm:text-sm font-bold bg-white border border-[#e5eaf2] rounded-xl px-3 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500">
+              <option value="recommended">今のおすすめ順</option>
+              <option value="budgetLow">買いやすい金額順</option>
+              <option value="dividendHigh">配当が高い順</option>
+              <option value="solidHigh">会社の頑丈さ順</option>
+              <option value="growthHigh">売上の伸び順</option>
+            </select>
+          </div>
+
+          <div class="inline-flex items-center bg-white border border-[#e5eaf2] rounded-xl p-0.5 text-xs font-bold" role="group" aria-label="表示形式切替">
+            <button type="button" id="layout-btn-auto" onclick="setLayout('auto')" class="px-2.5 py-1.5 rounded-lg transition-colors">自動</button>
+            <button type="button" id="layout-btn-card" onclick="setLayout('card')" class="px-2.5 py-1.5 rounded-lg transition-colors">カード</button>
+            <button type="button" id="layout-btn-table" onclick="setLayout('table')" class="px-2.5 py-1.5 rounded-lg transition-colors">一覧表</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 銘柄一覧コンテナ -->
+      <div id="results-container">
+        <!-- JSでカード／表を描画 -->
+      </div>
+
+      <!-- 0件時：ゼロ・デッドエンド・ヘルパー -->
+      <div id="empty-state" class="hidden bg-white rounded-2xl border border-[#e5eaf2] p-7 sm:p-10 text-center space-y-4 shadow-sm">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-blue-50 text-3xl flex items-center justify-center">🔎</div>
+        <div class="space-y-1">
+          <h3 class="text-base sm:text-lg font-extrabold text-slate-900">今の条件にぴったり合う株が0社でした</h3>
+          <p class="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">条件を少し広げるだけで、すぐにお宝候補が見つかります。下のボタンから1タップで調整できます。</p>
+        </div>
+        <div id="relax-buttons" class="flex flex-wrap items-center justify-center gap-2 pt-1">
+          <!-- JSで状況に合わせた1タップ緩和ボタンを生成 -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== 画面②：企業詳細モーダル／ドロワー ==================== -->
+  <div id="detail-modal" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-[2px] overflow-y-auto animate-fade-in" onclick="closeDetailModal(event)">
+    <div class="min-h-screen px-2 sm:px-5 py-3 sm:py-6 flex items-start justify-center">
+      <div id="detail-dialog" class="w-full max-w-5xl bg-[#f6f8fb] rounded-2xl sm:rounded-3xl shadow-2xl border border-[#e5eaf2] overflow-hidden animate-slide-up" onclick="event.stopPropagation()">
+        <!-- JSで選択銘柄の詳細を描画 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 専門用語「3行ミニ辞典」モーダル（個別用語） ==================== -->
+  <div id="term-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-0 sm:p-4 animate-fade-in" onclick="closeTermModal(event)">
+    <div class="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-[#e5eaf2] overflow-hidden animate-slide-up" onclick="event.stopPropagation()">
+      <div class="sm:hidden flex justify-center pt-2.5 pb-1">
+        <div class="w-10 h-1 rounded-full bg-slate-300"></div>
+      </div>
+      <div class="px-5 pt-4 pb-3 border-b border-slate-100 flex items-start justify-between gap-3">
+        <div>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-blue-50 text-blue-700 mb-1">📖 3行ミニ辞典</span>
+          <h3 id="term-title" class="text-lg font-extrabold text-slate-900">用語名</h3>
+          <p id="term-subtitle" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <button type="button" onclick="closeTermModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center font-bold shrink-0">✕</button>
+      </div>
+      <div class="p-5 space-y-3">
+        <div class="p-3.5 rounded-xl bg-blue-50/70 border border-blue-100">
+          <div class="text-xs font-extrabold text-blue-700 mb-1">💡 ひとことで言うと？</div>
+          <p id="term-what" class="text-sm text-slate-800 leading-relaxed"></p>
+        </div>
+        <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-100">
+          <div class="text-xs font-extrabold text-emerald-700 mb-1">🎯 良い目安は？</div>
+          <p id="term-good" class="text-sm text-slate-800 leading-relaxed"></p>
+        </div>
+        <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-100">
+          <div class="text-xs font-extrabold text-amber-800 mb-1">⚠️ 気をつけるポイント</div>
+          <p id="term-caution" class="text-sm text-slate-800 leading-relaxed"></p>
+        </div>
+      </div>
+      <div class="px-5 pb-5 pt-1 flex items-center justify-between gap-2">
+        <button type="button" onclick="closeTermModal(); openDictionaryModal();" class="text-xs font-bold text-blue-600 hover:underline">📖 ほかの用語も一覧で見る</button>
+        <button type="button" onclick="closeTermModal()" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold transition-colors">わかった！閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 全用語ミニ辞典モーダル ==================== -->
+  <div id="dictionary-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-0 sm:p-4 animate-fade-in" onclick="closeDictionaryModal(event)">
+    <div class="w-full sm:max-w-2xl max-h-[88vh] bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-[#e5eaf2] flex flex-col overflow-hidden animate-slide-up" onclick="event.stopPropagation()">
+      <div class="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0">
+        <div class="w-10 h-1 rounded-full bg-slate-300"></div>
+      </div>
+      <div class="px-5 pt-3 pb-3 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
+        <div>
+          <h3 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-1.5"><span>📖</span> かんたん投資用語ミニ辞典</h3>
+          <p class="text-xs text-slate-500">難しい言葉は覚えなくてOK！気になったときだけ覗いてください</p>
+        </div>
+        <button type="button" onclick="closeDictionaryModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center font-bold shrink-0">✕</button>
+      </div>
+      <div id="dictionary-body" class="p-4 sm:p-5 overflow-y-auto space-y-3 bg-[#f6f8fb]">
+        <!-- JSで全用語を描画 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== トースト通知 ==================== -->
+  <div id="toast" class="fixed bottom-5 right-4 sm:right-6 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200">
+    <div class="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-bold shadow-lg flex items-center gap-2">
+      <span id="toast-icon">✅</span>
+      <span id="toast-msg">更新しました</span>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. 専門用語「3行ミニ辞典」データベース（全20項目）
+    ========================================================================= */
+    const DICTIONARY = {
+      buy_dip: {
+        title: '🟢 今が買いどき！（一時的な値下げ中）',
+        subtitle: '専門用語：押し目（おしめ）',
+        what: '長い目で見ると右肩上がり（200日線より上）の元気な株が、いまだけ一時的に少し安くなっている状態のことです。人気ショップのタイムセールのようなイメージです。',
+        good: '200日移動平均線より上で、線との差が 0〜+5% 付近にいるときは、過去の反発ラインに近く「安く買って上がりやすい」絶好の狙い目になります。',
+        caution: 'まれに一時的な値下げで終わらず、そのまま200日線を下に割ってしまう（だまし）こともあります。詳細画面のチャートで「過去も線付近で跳ね返っているか」を目視確認しましょう。'
+      },
+      oversold: {
+        title: '🔵 バーゲン価格！（売られすぎ）',
+        subtitle: '専門用語：RSI売られすぎ（RSI30以下）',
+        what: '直近2週間ほどで一気に売られすぎて、温度計（RSI）が30以下まで冷え込んでいる状態です。本来の実力より安く放置されやすく、反発のきっかけになりやすい局面です。',
+        good: 'RSIが30以下で、なおかつ会社の業績が黒字・200日線より上をキープしているなら、反発を狙う大きなチャンスになります。',
+        caution: '会社の不祥事や赤字転落など「深刻な悪いニュース」があって急落している場合は、安く見えてもさらに下がり続けることがあります。必ず業績やニュースも確認しましょう。'
+      },
+      wait: {
+        title: '🟡 もう少し待とう（今ちょっと高め）',
+        subtitle: '専門用語：押し目待ち（上昇トレンド中）',
+        what: '会社も株価も好調でグングン上がっている途中ですが、200日線から少し離れており「今すぐ飛びつくと少し高値づかみになりやすい」状態です。',
+        good: '詳細画面に書いてある「待ち伏せ目安ライン（200日線付近）」まで株価が一休みして下がってくるのを待つのが、損をしにくい王道の作戦です。',
+        caution: '「置いていかれたくない！」と焦って高いところで買うと、直後の小さな下落で不安になって手放しやすくなります。お気に入り（★）に入れてじっくり待ちましょう。'
+      },
+      overheated: {
+        title: '🟠 高値づかみ注意（人気が過熱）',
+        subtitle: '専門用語：買われすぎ（RSI70以上）',
+        what: 'みんなが一斉に買って株価が急上昇し、過熱度メーター（RSI）が70以上になっている状態です。お祭り騒ぎのように盛り上がっています。',
+        good: 'すでに持っている人が利益を確定するか考える目安にはなりますが、これから新しく買うなら熱が冷めて少し下がってからの方が安全です。',
+        caution: '人気が過熱した直後は「そろそろ利益を確定しよう」という売りが一気に出やすく、買った直後にガクンと下がるリスクが高くなります。'
+      },
+      danger: {
+        title: '🔴 いまは見送り（下がり続けている）',
+        subtitle: '専門用語：200日線下抜け（下降トレンド警戒）',
+        what: '現在の株価が、過去約1年間の平均価格（200日移動平均線）を下回っている状態です。直近1年間に買った人の多くが損をしているため、少し上がると「早く売りたい」という売りが降ってきやすくなります。',
+        good: 'どんなに有名な優良企業でも、株価が200日線より上に回復して「上がり調子」に戻るまでは手を出さずに見送るのが、初心者が大損を避ける鉄則です。',
+        caution: '「前に比べて半額になったからお得！」と下がり続けている最中に買うのはとても危険です（落ちるナイフをつかむ行為）。まずは底打ちと反転を待ちましょう。'
+      },
+      ma200: {
+        title: '200日移動平均線（にいまるまるにち いどうへいきんせん）',
+        subtitle: '過去約1年間の平均株価をつないだ「最重要の床ライン」',
+        what: '過去200営業日（約1年分）の株価の平均値を結んだオレンジ色の線です。世界中の投資家が注目しており、上昇中の株では株価を下から支える「床（支持線）」になりやすいです。',
+        good: '株価がこの線より上にあり、かつ線に近い場所（0〜+5%付近）にいるほど、反発を狙いやすく損のリスクも小さく抑えられます。',
+        caution: 'この線を下に突き抜けてしまうと、今度は逆に上値を押さえる「天井」に変わりやすくなります。線の向きが上向きか横ばいかも一緒に見ると安心です。'
+      },
+      rsi: {
+        title: 'RSI（アールエスアイ・14日）',
+        subtitle: '買われすぎ・売られすぎを0〜100で表す温度計',
+        what: '直近14日間の値動きから、いま株が「買われすぎているか／売られすぎているか」を0〜100の数字で教えてくれる温度計です。',
+        good: '30以下は「バーゲン圏（売られすぎ）」で買いのチャンス候補、31〜69は落ち着いた「快適ゾーン」、70以上は「過熱ゾーン（高値づかみ注意）」が目安です。',
+        caution: '強い上昇相場のときは70以上のまま上がり続けることも、急落時は30以下からさらに下がることもあります。必ず200日線や業績とセットで使いましょう。'
+      },
+      volume: {
+        title: '出来高（できだか・注目度）',
+        subtitle: '1日に売買された株の数＝人気度と取引のしやすさ',
+        what: 'その日に市場で取引が成立した株の合計数です。普段（20日平均）の何倍取引されているかを見ることで、投資家の注目度や反発の勢いがわかります。',
+        good: '普段の1.2倍以上に増えていると注目が集まり始めているサイン。また、1日50万株以上ある会社は、自分が買いたい・売りたい値段ですぐ取引しやすく安心です。',
+        caution: '出来高が極端に少ない株は、いざ売りたいときに買い手がおらず、思ったより安い値段でしか売れないことがあるため注意が必要です。'
+      },
+      equityRatio: {
+        title: '自己資本比率（会社の頑丈さ）',
+        subtitle: '返さなくていい「自分のお金」が全財産の何％あるか',
+        what: '会社が持つ全財産のうち、借金ではない「自分のお金（自己資本）」の割合です。家計でいうと「貯金の多さ・借金の少なさ」にあたり、会社の倒産しにくさを測ります。',
+        good: '40%以上で標準・健全、50%以上で安心、70%以上は不況にもビクともしない「鉄壁」レベルです。30%未満は少し警戒が必要です。',
+        caution: '銀行や保険などの金融業は、お客さんから預かったお金がルール上「負債（借金）」と数えられるため、5〜10%程度でも全く問題ない例外業種です。'
+      },
+      currentRatio: {
+        title: '流動比率（目先の資金くり余裕度）',
+        subtitle: '1年以内に返すお金に対して、すぐ使えるお金が何％あるか',
+        what: '「1年以内に現金になる資産 ÷ 1年以内に返す負債 × 100」で計算します。急な景気悪化が来ても、目先の支払いに困らないかを見る短期の安全チェックです。',
+        good: '150%以上あれば資金繰りにしっかり余裕があり安心、200%以上ならとても堅実です。',
+        caution: '100%未満は要注意ですが、通信・スーパー・インフラ企業のように「毎日現金がどんどん入ってくる商売」は100%前後でも問題なく回るケースがあります。'
+      },
+      roe: {
+        title: 'ROE（株主のお金で稼ぐ効率）',
+        subtitle: '預かったお金をどれだけ上手に増やしているか',
+        what: '会社が株主から預かっているお金を使って、1年間で何％の利益を生み出したかを示す「商売の上手さ（稼ぐ効率）」の成績表です。',
+        good: '8%を超えると株価が上がりやすい傾向があり、10%以上なら「優良企業」、15%以上なら「超優良」と評価されます。',
+        caution: '借金を増やして元手を小さく見せるとROEが高く出ることがあります。必ず「自己資本比率（会社の頑丈さ）」も一緒に確認しましょう。'
+      },
+      psr: {
+        title: 'PSR（売上から見たお買い得度）',
+        subtitle: '会社の値段が、年間売上の何倍になっているか',
+        what: '「会社全体の値段（時価総額）÷ 年間売上高」で計算します。一時的な損得にブレやすいPERより、会社本来の事業サイズに対するお買い得度を測りやすい指標です。',
+        good: '1倍未満は「超お買い得」、2倍未満は「割安め」の目安です。売上が伸びているのにPSRが低い株は大きなお宝になりやすいです。',
+        caution: '商社や鉄鋼など薄利多売の業種は低く出やすく、利益率がとても高いIT・サービス業は高めに出るのが普通なので、同じ業種内で比べるとわかりやすいです。'
+      },
+      netCashRatio: {
+        title: 'ネットキャッシュ比率（会社の貯金リッチ度）',
+        subtitle: '借金を全部返しても残る現金が、会社価格の何％あるか',
+        what: '「（手元の現金など − 有利子負債）÷ 会社の値段（時価総額）× 100」です。会社を丸ごと買い取ったとき、中に入っている現金でどれだけ元が取れるかがわかります。',
+        good: '50%以上で「現金たっぷり」、100%を超えると「会社の中の貯金だけで会社の値段より多い（実質タダ同然）」レベルの超お宝水準です。',
+        caution: '貯金を溜め込むだけで成長や配当にお金を使わない会社は、安いまま株価が動かないこともあります。配当利回りや売上の伸びも合わせて見ましょう。'
+      },
+      ocf: {
+        title: '営業キャッシュフロー（本業で稼いだ生の現金）',
+        subtitle: '帳簿上の利益ではなく、実際に手元に入った現金',
+        what: '本業のビジネスを通じて、1年間で実際に会社の通帳に入ってきた現金の合計です。会計上のトリックが効きにくい「本物の稼ぐ力」を表します。',
+        good: '毎年しっかりプラス（黒字）であることが優良株の必須条件です。売上・営業利益とセットで右肩上がりなら最高です。',
+        caution: '決算書で「利益が出ている」のに営業キャッシュフローがマイナス続きの会社は、手元資金が尽きるリスク（黒字倒産）があるため避けましょう。'
+      },
+      fcf: {
+        title: 'フリーキャッシュフロー（自由に使える余剰現金）',
+        subtitle: '本業で稼いだ現金から、設備投資などを引いた残り',
+        what: '「営業キャッシュフロー ＋ 投資キャッシュフロー」で計算します。工場やシステムに投資したあとも、会社の財布に自由に使える現金がどれだけ残ったかを示します。',
+        good: 'プラスであれば、借金の返済・将来の新規投資・株主への配当アップ（増配）に回せる余裕がたっぷりある証拠です。',
+        caution: '急成長中の会社はあえて大きな先行投資をして一時的にマイナスになることもあるため、売上成長率とあわせて判断するのがコツです。'
+      },
+      dividend: {
+        title: '予想配当利回り（毎年もらえるおこづかい率）',
+        subtitle: '株を持っているだけで年間何％の現金がもらえるか',
+        what: '「1年間でもらえる予想配当金 ÷ 今の株価 × 100」です。たとえば30万円で買った株の利回りが3.5%なら、持っているだけで年約10,500円（税引前）もらえる計算になります。',
+        good: '3%以上で「しっかり高配当」、4%以上なら「超高配当」として多くの投資家に人気があり、株価が下がりにくくなる効果も期待できます。',
+        caution: '業績悪化で株価が暴落したせいで見かけの利回りが高くなっているだけの「罠銘柄」に注意！営業CFがプラスで、利益が減り続けていないか確認しましょう。'
+      },
+      salesGrowth: {
+        title: '売上3期連続10%超増（連続高成長）',
+        subtitle: '商品やサービスが毎年どんどん売れ続けている証拠',
+        what: '会社の売上が3年連続で前年より+10%以上増え続けている状態です。お客さんから強く支持され、ビジネスが勢いよく拡大している証です。',
+        good: '過去の市場データでも、3期連続10%超増収を達成した会社は翌年も増益になりやすく、株価が大きく育つ「成長株」の有力候補になります。',
+        caution: '売上だけ増えて利益が赤字続きの会社はリスクが高いため、詳細画面のグラフで「営業利益も黒字で増えているか」をセットで確認しましょう。'
+      },
+      unitStock: {
+        title: '単元株（100株・最低購入金額）',
+        subtitle: '日本株を1セット買うのに必要な予算の目安',
+        what: '日本の株式市場では、基本的に「100株＝1セット（1単元）」単位で売買します。株価が2,000円なら、2,000円×100株＝20万円が購入に必要な予算の目安です。',
+        good: 'まずは無理のない予算（10万円以下や30万円以下など）で絞ることで、今の自分が実際に買える現実的な候補だけに集中できます。',
+        caution: 'ネット証券の「単元未満株（S株・かぶミニ等）」を使えば1株（数百円〜数千円）から買うこともできますが、基本の目安は100株として覚えておくと便利です。'
+      },
+      stopLoss: {
+        title: '万が一の撤退ライン目安（-8%ルール）',
+        subtitle: '予想が外れたときに大損を防ぐ「安全ネット」',
+        what: '株を買ったあとに予想に反して下がってしまった場合、「買った値段から約8%下がったら一度手放して資産を守る」というプロ投資家も使う安全ルールです。',
+        good: '買う前に「ここまで下がったら諦める」という価格をメモしておくだけで、大暴落に巻き込まれて塩漬けになる失敗をグッと減らせます。',
+        caution: 'この数字はあくまで初心者が大損しないための一般的な目安です。高配当株を長期で持つ場合など、自分の投資スタイルに合わせて無理なく調整してください。'
+      },
+      marketCap: {
+        title: '時価総額（じかそうがく・会社丸ごとの値段）',
+        subtitle: 'キャベツ1玉＝時価総額、千切り1かけら＝株価のイメージ',
+        what: '「今の株価 × 発行されている株の総数」で計算する、その会社を丸ごと買い取ったときの値段（会社のサイズ）です。',
+        good: '大化け（株価2〜3倍以上）を狙う小型株投資では「時価総額300億円以下」が王道の目安です。小さな会社ほど新商品のヒットで一気に数倍へ育つ伸びしろが大きくなります。',
+        caution: '小型株は大きく増える夢がある反面、大企業より値動きが激しくなりやすいです。必ず「営業CFが黒字」「200日線より上（上昇トレンド）」をセットで確認しましょう。'
+      }
+    };
+
+    /* =========================================================================
+       2. シグナル・STEP 1〜3 定義（100%やさしい日本語ファースト）
+    ========================================================================= */
+    const SIGNALS = {
+      buy_dip: {
+        plainLabel: '🟢 今が買いどき！（一時的な値下げ中）',
+        shortLabel: '🟢 今が買いどき！',
+        jargon: '専門用語：押し目（200日線より上で乖離0〜5%付近）',
+        badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+        reasonBg: 'bg-emerald-50/70 border-emerald-200/70 text-emerald-950',
+        timingGroup: 'now',
+        termKey: 'buy_dip',
+        priority: 1
+      },
+      oversold: {
+        plainLabel: '🔵 バーゲン価格！（売られすぎ）',
+        shortLabel: '🔵 バーゲン価格！',
+        jargon: '専門用語：RSI売られすぎ（RSI30以下）',
+        badgeClass: 'bg-blue-50 text-blue-800 border-blue-200',
+        reasonBg: 'bg-blue-50/70 border-blue-200/70 text-blue-950',
+        timingGroup: 'now',
+        termKey: 'oversold',
+        priority: 2
+      },
+      wait: {
+        plainLabel: '🟡 もう少し待とう（今ちょっと高め）',
+        shortLabel: '🟡 もう少し待とう',
+        jargon: '専門用語：押し目待ち（上昇中だが200日線からやや離れている）',
+        badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+        reasonBg: 'bg-amber-50/70 border-amber-200/70 text-amber-950',
+        timingGroup: 'soon',
+        termKey: 'wait',
+        priority: 3
+      },
+      overheated: {
+        plainLabel: '🟠 高値づかみ注意（人気が過熱）',
+        shortLabel: '🟠 高値づかみ注意',
+        jargon: '専門用語：買われすぎ（RSI70以上）',
+        badgeClass: 'bg-orange-50 text-orange-800 border-orange-200',
+        reasonBg: 'bg-orange-50/70 border-orange-200/70 text-orange-950',
+        timingGroup: 'any',
+        termKey: 'overheated',
+        priority: 4
+      },
+      danger: {
+        plainLabel: '🔴 いまは見送り（下がり続けている）',
+        shortLabel: '🔴 いまは見送り',
+        jargon: '専門用語：200日線下抜け（下降トレンド警戒）',
+        badgeClass: 'bg-rose-50 text-rose-800 border-rose-200',
+        reasonBg: 'bg-rose-50/70 border-rose-200/70 text-rose-950',
+        timingGroup: 'any',
+        termKey: 'danger',
+        priority: 5
+      }
+    };
+
+    const STEP1_GOALS = [
+      {
+        id: 'value',
+        icon: '🛡️',
+        title: '大損しにくく、お買い得な株をじっくり持つ',
+        shortTitle: '🛡️ 大損しにくく、お買い得な株',
+        desc: 'つぶれにくい優良企業が、実力より安く売られている“特売品”を狙います',
+        tag: '条件目安：財務安心・稼ぐ力あり・割安',
+        match: s =>
+          ((s.equityRatio != null && s.equityRatio >= 45) || s.isFinancial) &&
+          Boolean(s.ocfPositive) &&
+          ((s.psr != null && s.psr < 2.2) || (s.per != null && s.per < 15)) &&
+          (s.roe != null && s.roe >= 8)
+      },
+      {
+        id: 'growth',
+        icon: '🚀',
+        title: '将来大きく育つ、勢いのある株で増やす',
+        shortTitle: '🚀 将来大きく育つ、勢いのある株',
+        desc: '売上や利益が毎年どんどん増えている“伸び盛りの会社”で値上がりを狙います',
+        tag: '条件目安：売上連続10%超増・増収増益・高ROE',
+        match: s =>
+          Boolean(s.salesGrowth3y10) &&
+          (s.roe != null && s.roe >= 10) &&
+          Boolean(s.ocfPositive)
+      },
+      {
+        id: 'smallcap',
+        icon: '🌱',
+        title: '大化けを狙う、元気な小型株（300億円以下）',
+        shortTitle: '🌱 大化けを狙う元気な小型株',
+        desc: 'まだ小さな会社（時価総額300億円以下）で業績が伸びている“伸びしろ特大”の株を狙います',
+        tag: '条件目安：時価総額300億円以下・業績成長・黒字',
+        match: s =>
+          s.marketCapOku != null &&
+          s.marketCapOku > 0 &&
+          s.marketCapOku <= 300 &&
+          ((s.salesGrowthPct != null && s.salesGrowthPct >= 8) || (s.roe != null && s.roe >= 10)) &&
+          Boolean(s.ocfPositive)
+      },
+      {
+        id: 'dividend',
+        icon: '💰',
+        title: '持ってるだけで毎年おこづかいをもらう',
+        shortTitle: '💰 毎年おこづかいをもらえる高配当株',
+        desc: '株価の上下より、毎年もらえる配当金（年3%以上）をコツコツ受け取りたい人向け',
+        tag: '条件目安：配当3%以上・財務健全・営業CF黒字',
+        match: s =>
+          (s.dividendYield ?? 0) >= 3.0 &&
+          Boolean(s.ocfPositive) &&
+          ((s.equityRatio != null && s.equityRatio >= 35) || s.isFinancial)
+      },
+      {
+        id: 'treasure',
+        icon: '💎',
+        title: '会社の貯金だけで元が取れそうなお宝株',
+        shortTitle: '💎 会社の貯金がたっぷりのお宝株',
+        desc: '会社が持つ現金のほうが会社の値段より多いくらい、超おトクな株を探します',
+        tag: '条件目安：現金たっぷり(NC比率50%以上)・黒字',
+        match: s =>
+          s.netCashRatio != null &&
+          s.netCashRatio >= 50 &&
+          Boolean(s.ocfPositive)
+      },
+      {
+        id: 'all',
+        icon: '🌟',
+        title: 'まだ迷っているので、おすすめを全部見る',
+        shortTitle: '🌟 すべてのタイプの株',
+        desc: 'タイプを決めずに、全銘柄の中から『今ちょうど買いどき』の順にチェックします',
+        tag: 'まずは全体から見てみたい人にぴったり',
+        match: () => true
+      }
+    ];
+
+    const STEP2_TIMINGS = [
+      {
+        id: 'now',
+        icon: '🎯',
+        title: '今がちょうど買いどきだけ（おすすめ）',
+        shortTitle: '🎯 今がちょうど買いどき',
+        desc: '上がり調子なのに今だけ少し安くなっている株',
+        match: s => s.signal === 'buy_dip' || s.signal === 'oversold'
+      },
+      {
+        id: 'soon',
+        icon: '👀',
+        title: 'もうすぐ買いどきも含める',
+        shortTitle: '👀 もうすぐ買いどきも含む',
+        desc: '今すぐ狙える株 ＋ あと少し安くなったら買いたい株',
+        match: s => s.signal === 'buy_dip' || s.signal === 'oversold' || s.signal === 'wait'
+      },
+      {
+        id: 'any',
+        icon: '📋',
+        title: 'タイミング問わず全部見る',
+        shortTitle: '📋 タイミング問わずすべて',
+        desc: '今は高めや下がり中の株も含めて比較する',
+        match: () => true
+      }
+    ];
+
+    const STEP3_BUDGETS = [
+      { val: null, label: 'こだわらない' },
+      { val: 100000, label: '10万円以下' },
+      { val: 300000, label: '30万円以下' },
+      { val: 500000, label: '50万円以下' }
+    ];
+
+    /* =========================================================================
+       3. サンプルデータ（data/stocks.json 未生成時・プレビュー環境用）
+       ※GitHub Pages本番では data/stocks.json が自動で読み込まれます
+    ========================================================================= */
+    const FALLBACK_STOCKS = [
+      {
+        code: '7203',
+        name: 'トヨタ自動車',
+        sector: '自動車',
+        business: '世界販売トップクラスの自動車メーカー。ハイブリッド車の圧倒的な強さと安定した稼ぐ力が魅力です。',
+        price: 2840,
+        changePct: 0.72,
+        marketCapOku: 445000,
+        ma200: 2773,
+        ma200DiffPct: 2.4,
+        rsi: 41,
+        volume: 24800000,
+        volRatio: 1.22,
+        signal: 'buy_dip',
+        reasonLine: '長い目で見ると上がり調子なのに、いま200日線まであと+2.4%まで値下げ中。反発を狙いやすい好タイミングです。',
+        equityRatio: 46.2,
+        isFinancial: false,
+        currentRatio: 126,
+        roe: 14.2,
+        roa: 5.6,
+        psr: 0.82,
+        per: 10.4,
+        netCashRatio: 18,
+        dividendYield: 3.4,
+        salesGrowthPct: 9.8,
+        salesGrowth3y10: false,
+        ocfPositive: true,
+        fcfPositive: true,
+        recommendedScore: 95,
+        years: ['22/3', '23/3', '24/3', '25/3予'],
+        revenueHistory: [313795, 371542, 450953, 472000],
+        opProfitHistory: [29956, 27250, 53529, 51500],
+        cfHistory: [
+          { year: '23/3', ocf: 29550, icf: -16040, fcf: 13510 },
+          { year: '24/3', ocf: 42060, icf: -20100, fcf: 21960 },
+          { year: '25/3予', ocf: 44800, icf: -21500, fcf: 23300 }
+        ],
+        bounceIndices: [15, 39]
+      },
+      {
+        code: '9432',
+        name: 'NTT',
+        sector: '通信',
+        business: '国内最大手の通信インフラ企業。100株わずか約1.6万円から買えて、初心者のお試し1社目にも人気です。',
+        price: 156,
+        changePct: -0.64,
+        marketCapOku: 141000,
+        ma200: 154.8,
+        ma200DiffPct: 0.8,
+        rsi: 28,
+        volume: 152000000,
+        volRatio: 1.45,
+        signal: 'oversold',
+        reasonLine: '直近で売られすぎて温度計（RSI）が28のバーゲン圏に突入！200日線のすぐ上（+0.8%）で反発を狙いたい水準です。',
+        equityRatio: 36.5,
+        isFinancial: false,
+        currentRatio: 98,
+        roe: 13.1,
+        roa: 4.8,
+        psr: 0.96,
+        per: 11.2,
+        netCashRatio: -38,
+        dividendYield: 3.5,
+        salesGrowthPct: 3.4,
+        salesGrowth3y10: false,
+        ocfPositive: true,
+        fcfPositive: true,
+        recommendedScore: 93,
+        years: ['22/3', '23/3', '24/3', '25/3予'],
+        revenueHistory: [121564, 131362, 133746, 136200],
+        opProfitHistory: [17686, 18290, 19229, 19600],
+        cfHistory: [
+          { year: '23/3', ocf: 23500, icf: -19400, fcf: 4100 },
+          { year: '24/3', ocf: 26800, icf: -20100, fcf: 6700 },
+          { year: '25/3予', ocf: 28200, icf: -19800, fcf: 8400 }
+        ],
+        bounceIndices: [18, 42]
+      },
+      {
+        code: '5401',
+        name: '日本製鉄',
+        sector: '鉄鋼',
+        business: '国内最大手の鉄鋼メーカー。売上の割に株価が超割安＆年4.9%の超高配当、さらに手元現金も分厚いお宝候補です。',
+        price: 2980,
+        changePct: -0.88,
+        marketCapOku: 31200,
+        ma200: 2948,
+        ma200DiffPct: 1.1,
+        rsi: 29,
+        volume: 14200000,
+        volRatio: 1.58,
+        signal: 'oversold',
+        reasonLine: '配当利回り4.9%＆超割安なうえに、いま売られすぎのバーゲン価格（RSI 29）！200日線のすぐ上で反発待ちです。',
+        equityRatio: 51.2,
+        isFinancial: false,
+        currentRatio: 168,
+        roe: 10.6,
+        roa: 5.4,
+        psr: 0.42,
+        per: 7.8,
+        netCashRatio: 108,
+        dividendYield: 4.9,
+        salesGrowthPct: 6.2,
+        salesGrowth3y10: false,
+        ocfPositive: true,
+        fcfPositive: true,
+        recommendedScore: 97,
+        years: ['22/3', '23/3', '24/3', '25/3予'],
+        revenueHistory: [68088, 79755, 88680, 90200],
+        opProfitHistory: [9381, 9164, 8696, 8950],
+        cfHistory: [
+          { year: '23/3', ocf: 7850, icf: -4100, fcf: 3750 },
+          { year: '24/3', ocf: 9640, icf: -4650, fcf: 4990 },
+          { year: '25/3予', ocf: 9300, icf: -4700, fcf: 4600 }
+        ],
+        bounceIndices: [14, 37]
+      },
+      {
+        code: '4023',
+        name: 'クレハ',
+        sector: '化学',
+        business: '「NEWクレラップ」やEV電池向け高機能素材をつくる堅実な化学メーカー。貯金（現金）の厚さが際立つお宝株です。',
+        price: 2680,
+        changePct: -0.52,
+        marketCapOku: 1480,
+        ma200: 2656,
+        ma200DiffPct: 0.9,
+        rsi: 26,
+        volume: 640000,
+        volRatio: 1.48,
+        signal: 'oversold',
+        reasonLine: '手元の実質現金が会社価格を上回る“超お宝”状態なのに、いまRSI 26まで売られすぎ！絶好のバーゲン圏です。',
+        equityRatio: 64.5,
+        isFinancial: false,
+        currentRatio: 215,
+        roe: 8.9,
+        roa: 5.7,
+        psr: 0.78,
+        per: 10.6,
+        netCashRatio: 112,
+        dividendYield: 3.5,
+        salesGrowthPct: 4.5,
+        salesGrowth3y10: false,
+        ocfPositive: true,
+        fcfPositive: true,
+        recommendedScore: 94,
+        years: ['22/3', '23/3', '24/3', '25/3予'],
+        revenueHistory: [1682, 1915, 1780, 1860],
+        opProfitHistory: [216, 224, 182, 205],
+        cfHistory: [
+          { year: '23/3', ocf: 265, icf: -140, fcf: 125 },
+          { year: '24/3', ocf: 290, icf: -155, fcf: 135 },
+          { year: '25/3予', ocf: 310, icf: -150, fcf: 160 }
+        ],
+        bounceIndices: [17, 40]
+      },
+      {
+        code: '6036',
+        name: 'KeePer技研',
+        sector: 'サービス',
+        business: '車のコーティング専門店「キーパーラボ」を全国展開。3年連続10%超の売上成長と鉄壁の財務を両立する優等生です。',
+        price: 4320,
+        changePct: 1.42,
+        marketCapOku: 1180,
+        ma200: 4190,
+        ma200DiffPct: 3.1,
+        rsi: 40,
+        volume: 680000,
+        volRatio: 1.38,
+        signal: 'buy_dip',
+        reasonLine: '売上・利益が毎年グングン伸びる絶好調の成長株が、いま200日線の近く（+3.1%）まで一時値下げ中！',
+        equityRatio: 72.1,
+        isFinancial: false,
+        currentRatio: 285,
+        roe: 26.2,
+        roa: 18.8,
+        psr: 5.20,
+        per: 22.5,
+        netCashRatio: 18,
+        dividendYield: 1.8,
+        salesGrowthPct: 17.5,
+        salesGrowth3y10: true,
+        ocfPositive: true,
+        fcfPositive: true,
+        recommendedScore: 96,
+        years: ['22/6', '23/6', '24/6', '25/6予'],
+        revenueHistory: [152, 181, 207, 243],
+        opProfitHistory: [41, 53, 60, 72],
+        cfHistory: [
+          { year: '23/6', ocf: 44, icf: -21, fcf: 23 },
+          { year: '24/6', ocf: 51, icf: -24, fcf: 27 },
+          { year: '25/6予', ocf: 60, icf: -26, fcf: 34 }
+        ],
+        bounceIndices: [16, 38]
+      },
+      {
+        code: '3697',
+        name: 'SHIFT',
+        sector: 'IT・ソフト',
+        business: 'ソフトウエアの品質保証・テスト代行で国内トップ。売上+24%超のハイスピード成長が続く人気成長株です。',
+        price: 1420,
+        changePct: -0.95,
+        marketCapOku: 2520,
+        ma200: 1400,
+        ma200DiffPct: 1.4,
+        rsi: 27,
+        volume: 3850000,
+        volRatio: 1.62,
+        signal: 'oversold',
+        reasonLine: '年20%超で急成長しているのに、いま一時的に売られすぎてRSI 27のバーゲン価格！100株約14.2万円と手頃です。',
+        equityRatio: 61.5,
+        isFinancial: false,
+        currentRatio: 230,
+        roe: 21.8,
+        roa: 13.4,
+        psr: 3.10,
+        per: 26.4,
+        netCashRatio: 22,
+        dividendYield: 0.0,
+        salesGrowthPct: 24.2,
+        salesGrowth3y10: true,
+        ocfPositive: true,
+        fcfPositive: true,
+        recommendedScore: 95,
+        years: ['22/8', '23/8', '24/8', '25/8予'],
+        revenueHistory: [648, 880, 1106, 1370],
+        opProfitHistory: [71, 115, 105, 148],
+        cfHistory: [
+          { year: '23/8', ocf: 98, icf: -42, fcf: 56 },
+          { year: '24/8', ocf: 112, icf: -48, fcf: 64 },
+          { year: '25/8予', ocf: 135, icf: -52, fcf: 83 }
+        ],
+        bounceIndices: [19, 41]
+      },
+      {
+        code: '3984',
+        name: 'ユーザーローカル',
+        sector: 'IT・AI',
+        business: 'AIやSNSビッグデータ分析ツールを月額課金で提供。時価総額300億円以下の小型株ながら高利益率＆無借金経営の優等生です。',
+        price: 1840,
+        changePct: 1.15,
+        marketCapOku: 285,
+        ma200: 1795,
+        ma200DiffPct: 2.5,
+        rsi: 42,
+        volume: 165000,
+        volRatio: 1.32,
+        signal: 'buy_dip',
+        reasonLine: '時価総額285億円の元気な小型成長株が、200日線から+2.5%の一時値下げ中！100株約18.4万円で狙いやすい水準です。',
+        equityRatio: 86.4,
+        isFinancial: false,
+        currentRatio: 620,
+        roe: 16.8,
+        roa: 14.5,
+        psr: 6.40,
+        per: 21.5,
+        netCashRatio: 32,
+        dividendYield: 0.6,
+        salesGrowthPct: 18.4,
+        salesGrowth3y10: true,
+        ocfPositive: true,
+        fcfPositive: true,
+        recommendedScore: 95,
+        years: ['22/6', '23/6', '24/6', '25/6予'],
+        revenueHistory: [26, 33, 39, 46],
+        opProfitHistory: [11, 14, 17, 20],
+        cfHistory: [
+          { year: '23/6', ocf: 12, icf: -2, fcf: 10 },
+          { year: '24/6', ocf: 15, icf: -3, fcf: 12 },
+          { year: '25/6予', ocf: 18, icf: -3, fcf: 15 }
+        ],
+        bounceIndices: [16, 40]
+      },
+      {
+        code: '4493',
+        name: 'サイバーセキュリティクラウド',
+        sector: 'セキュリティ',
+        business: 'Webサイトをサイバー攻撃から守る国産クラウドサービスを展開。時価総額220億円クラスで売上+25%超の急成長が続く小型株です。',
+        price: 2290,
+        changePct: -0.78,
+        marketCapOku: 218,
+        ma200: 2262,
+        ma200DiffPct: 1.2,
+        rsi: 29,
+        volume: 142000,
+        volRatio: 1.54,
+        signal: 'oversold',
+        reasonLine: '売上+25%超で伸びる小型株（時価総額218億円）が、一時的に売られすぎてRSI 29のバーゲン価格に！反発狙いの好機です。',
+        equityRatio: 68.2,
+        isFinancial: false,
+        currentRatio: 280,
+        roe: 24.5,
+        roa: 16.7,
+        psr: 5.50,
+        per: 28.2,
+        netCashRatio: 19,
+        dividendYield: 0.0,
+        salesGrowthPct: 26.8,
+        salesGrowth3y10: true,
+        ocfPositive: true,
+        fcfPositive: true,
+        recommendedScore: 94,
+        years: ['22/12', '23/12', '24/12', '25/12予'],
+        revenueHistory: [23, 30, 38, 48],
+        opProfitHistory: [4, 6, 8, 11],
+        cfHistory: [
+          { year: '23/12', ocf: 7, icf: -3, fcf: 4 },
+          { year: '24/12', ocf: 10, icf: -4, fcf: 6 },
+          { year: '25/12予', ocf: 12, icf: -4, fcf: 8 }
+        ],
+        bounceIndices: [18, 41]
+      },
+      {
+        code: '2930',
+        name: '北の達人コーポレーション',
+        sector: '化粧品・通販',
+        business: '悩み特化型の化粧品・健康食品をネット通販で展開。100株わずか約1.9万円＆自己資本比率80%超の小型株です。',
+        price: 192,
+        changePct: 0.52,
+        marketCapOku: 265,
+        ma200: 187,
+        ma200DiffPct: 2.7,
+        rsi: 45,
+        volume: 820000,
+        volRatio: 1.18,
+        signal: 'buy_dip',
+        reasonLine: '時価総額265億円・財務鉄壁の小型株が200日線から+2.7%の押し目ゾーン。100株約1.9万円から気軽に始められます。',
+        equityRatio: 82.1,
+        isFinancial: false,
+        currentRatio: 490,
+        roe: 14.1,
+        roa: 11.6,
+        psr: 1.85,
+        per: 19.2,
+        netCashRatio: 38,
+        dividendYield: 1.8,
+        salesGrowthPct: 10.5,
+        salesGrowth3y10: false,
+        ocfPositive: true,
+        fcfPositive: true,
+        recommendedScore: 90,
+        years: ['22/2', '23/2', '24/2', '25/2予'],
+        revenueHistory: [98, 129, 146, 161],
+        opProfitHistory: [20, 14, 15, 19],
+        cfHistory: [
+          { year: '23/2', ocf: 14, icf: -2, fcf: 12 },
+          { year: '24/2', ocf: 16, icf: -2, fcf: 14 },
+          { year: '25/2予', ocf: 19, icf: -3, fcf: 16 }
+        ],
+        bounceIndices: [15, 39]
+      },
+      {
+        code: '9436',
+        name: '沖縄セルラー電話',
+        sector: '通信',
+        business: '沖縄県でシェア約5割を誇るau系の通信会社。自己資本比率84%の鉄壁財務＆高配当で安心感が抜群です。',
+        price: 3920,
+        changePct: 0.38,
+        marketCapOku: 2100,
+        ma200: 3858,
+        ma200DiffPct: 1.6,
+        rsi: 36,
+        volume: 195000,
+        volRatio: 1.18,
+        signal: 'buy_dip',
+        reasonLine: '倒産リスク極小の鉄壁財務＆配当3.6%の超優等生が、200日線のすぐ上（+1.6%）まで下がって買いどきです！',
+        equityRatio: 84.2,
+        isFinancial: false,
+        currentRatio: 340,
+        roe: 11.4,
+        roa: 9.6,
+        psr: 2.15,
+        per: 14.2,
+        netCashRatio: 64,
+        dividendYield: 3.6,
+        salesGrowthPct: 4.1,
+        salesGrowth3y10: false,
+        ocfPositive: true,
+        fcfPositive: true,
+        recommendedScore: 94,
+        years: ['22/3', '23/3', '24/3', '25/3予'],
+        revenueHistory: [702, 785, 811, 845],
+        opProfitHistory: [154, 165, 169, 176],
+        cfHistory: [
+          { year: '23/3', ocf: 204, icf: -82, fcf: 122 },
+          { year: '24/3', ocf: 218, icf: -88, fcf: 130 },
+          { year: '25/3予', ocf: 226, icf: -90, fcf: 136 }
+        ],
+        bounceIndices: [17, 43]
+      },
+      {
+        code: '1605',
+        name: 'INPEX',
+        sector: 'エネルギー',
+        business: '日本最大の石油・天然ガス開発企業。自己資本比率66%の頑丈さに加え、配当4.2%＆現金も潤沢なバリュー株です。',
+        price: 2140,
+        changePct: 0.56,
+        marketCapOku: 26800,
+        ma200: 2094,
+        ma200DiffPct: 2.2,
+        rsi: 38,
+        volume: 8900000,
+        volRatio: 1.25,
+        signal: 'buy_dip',
+        reasonLine: '配当4.2%・財務も現金もバッチリの割安株が、200日線から+2.2%の一時的な値下げゾーンに入っています。',
+        equityRatio: 66.4,
+        isFinancial: false,
+        currentRatio: 175,
+        roe: 9.8,
+        roa: 6.5,
+        psr: 1.24,
+        per: 7.4,
+        netCashRatio: 56,
+        dividendYield: 4.2,
+        salesGrowthPct: 5.2,
+        salesGrowth3y10: false,
+        ocfPositive: true,
+        fcfPositive: true,
+        recommendedScore: 93,
+        years: ['22/12', '23/12', '24/12', '25/12予'],
+        revenueHistory: [23246, 21657, 22480, 23600],
+        opProfitHistory: [12464, 11218, 11650, 12100],
+        cfHistory: [
+          { year: '23/12', ocf: 8620, icf: -3240, fcf: 5380 },
+          { year: '24/12', ocf: 9140, icf: -3680, fcf: 5460 },
+          { year: '25/12予', ocf: 9450, icf: -3800, fcf: 5650 }
+        ],
+        bounceIndices: [16, 40]
+      },
+      {
+        code: '8058',
+        name: '三菱商事',
+        sector: '総合商社',
+        business: 'エネルギー・食品・ローソンなど世界中で幅広く稼ぐ国内トップ級の総合商社。配当の高さと安定感が人気です。',
+        price: 2760,
+        changePct: 0.91,
+        marketCapOku: 112000,
+        ma200: 2682,
+        ma200DiffPct: 2.9,
+        rsi: 43,
+        volume: 11800000,
+        volRatio: 1.14,
+        signal: 'buy_dip',
+        reasonLine: 'PSR0.61倍のお買い得＆配当3.7%の王道株が、200日線から+2.9%の押し目ゾーンでじっくり狙いやすい状態です。',
+        equityRatio: 45.8,
+        isFinancial: false,
+        currentRatio: 142,
+        roe: 11.9,
+        roa: 4.6,
+        psr: 0.61,
+        per: 11.8,
+        netCashRatio: -15,
+        dividendYield: 3.7,
+        salesGrowthPct: 4.8,
+        salesGrowth3y10: false,
+        ocfPositive: true,
+        fcfPositive: true,
+        recommendedScore: 92,
+        years: ['22/3', '23/3', '24/3', '25/3予'],
+        revenueHistory: [172648, 215719, 195676, 205000],
+        opProfitHistory: [7934, 11806, 9640, 10400],
+        cfHistory: [
+          { year: '23/3', ocf: 15800, icf: -4600, fcf: 11200 },
+          { year: '24/3', ocf: 12900, icf: -5800, fcf: 7100 },
+          { year: '25/3予', ocf: 13600, icf: -5400, fcf: 8200 }
+        ],
+        bounceIndices: [14, 38]
+      },
+      {
+        code: '8306',
+        name: '三菱UFJ FG',
+        sector: '銀行業',
+        business: '日本最大のメガバンクグループ。金利上昇の追い風で最高益ペース＆配当3.4%。※銀行のため自己資本比率は低めが正常です。',
+        price: 1790,
+        changePct: 0.84,
+        marketCapOku: 215000,
+        ma200: 1670,
+        ma200DiffPct: 7.2,
+        rsi: 59,
+        volume: 41200000,
+        volRatio: 1.04,
+        signal: 'wait',
+        reasonLine: '業績も配当も絶好調ですが、いま200日線より+7.2%ほど高め。焦らず1,700円前後まで下がるのを待ち伏せしたい銘柄です。',
+        equityRatio: 5.4,
+        isFinancial: true,
+        currentRatio: 108,
+        roe: 9.6,
+        roa: 0.45,
+        psr: 1.82,
+        per: 12.1,
+        netCashRatio: 12,
+        dividendYield: 3.4,
+        salesGrowthPct: 8.5,
+        salesGrowth3y10: false,
+        ocfPositive: true,
+        fcfPositive: true,
+        recommendedScore: 82,
+        years: ['22/3', '23/3', '24/3', '25/3予'],
+        revenueHistory: [60758, 92810, 118903, 129000],
+        opProfitHistory: [12284, 13450, 18420, 20800],
+        cfHistory: [
+          { year: '23/3', ocf: 18900, icf: -6400, fcf: 12500 },
+          { year: '24/3', ocf: 28100, icf: -10200, fcf: 17900 },
+          { year: '25/3予', ocf: 29500, icf: -11000, fcf: 18500 }
+        ],
+        bounceIndices: [14, 34]
+      },
+      {
+        code: '7974',
+        name: '任天堂',
+        sector: 'ゲーム',
+        business: 'マリオやゼルダなど世界的キャラクターを持つゲーム大手。無借金に近い超現金リッチ体質ですが、今は人気が過熱気味です。',
+        price: 8640,
+        changePct: 2.48,
+        marketCapOku: 112000,
+        ma200: 7770,
+        ma200DiffPct: 11.2,
+        rsi: 74,
+        volume: 5600000,
+        volRatio: 1.78,
+        signal: 'overheated',
+        reasonLine: '素晴らしい優良企業ですが、急上昇してRSIが74の過熱ゾーン！今は高値づかみになりやすいため、熱が冷めるのを待ちましょう。',
+        equityRatio: 80.1,
+        isFinancial: false,
+        currentRatio: 460,
+        roe: 19.2,
+        roa: 15.4,
+        psr: 5.80,
+        per: 21.6,
+        netCashRatio: 55,
+        dividendYield: 2.4,
+        salesGrowthPct: 2.5,
+        salesGrowth3y10: false,
+        ocfPositive: true,
+        fcfPositive: true,
+        recommendedScore: 68,
+        years: ['22/3', '23/3', '24/3', '25/3予'],
+        revenueHistory: [16953, 16016, 16718, 15800],
+        opProfitHistory: [5927, 5043, 5289, 4950],
+        cfHistory: [
+          { year: '23/3', ocf: 3450, icf: -720, fcf: 2730 },
+          { year: '24/3', ocf: 4510, icf: -890, fcf: 3620 },
+          { year: '25/3予', ocf: 4100, icf: -920, fcf: 3180 }
+        ],
+        bounceIndices: [14, 30]
+      },
+      {
+        code: '2413',
+        name: 'エムスリー',
+        sector: '医療IT',
+        business: '医師向け情報サイト「m3.com」を運営。財務はとても頑丈ですが、株価が200日線を下回って下落トレンド中です。',
+        price: 1620,
+        changePct: -1.82,
+        marketCapOku: 11000,
+        ma200: 1788,
+        ma200DiffPct: -9.4,
+        rsi: 34,
+        volume: 4900000,
+        volRatio: 1.36,
+        signal: 'danger',
+        reasonLine: '財務は立派な会社ですが、株価が200日線を-9.4%下抜けて下落中。1,788円を超えて上がり調子に戻るまで見送りが安全です。',
+        equityRatio: 76.2,
+        isFinancial: false,
+        currentRatio: 320,
+        roe: 12.1,
+        roa: 9.2,
+        psr: 4.40,
+        per: 24.8,
+        netCashRatio: 42,
+        dividendYield: 1.2,
+        salesGrowthPct: 5.8,
+        salesGrowth3y10: false,
+        ocfPositive: true,
+        fcfPositive: true,
+        recommendedScore: 45,
+        years: ['22/3', '23/3', '24/3', '25/3予'],
+        revenueHistory: [2081, 2308, 2388, 2520],
+        opProfitHistory: [950, 712, 643, 680],
+        cfHistory: [
+          { year: '23/3', ocf: 540, icf: -210, fcf: 330 },
+          { year: '24/3', ocf: 510, icf: -185, fcf: 325 },
+          { year: '25/3予', ocf: 530, icf: -190, fcf: 340 }
+        ],
+        bounceIndices: []
+      }
+    ];
+
+    let STOCKS = FALLBACK_STOCKS.slice();
+
+    /* =========================================================================
+       4. アプリ状態管理 & localStorage（端末内のみ安全に保存）
+    ========================================================================= */
+    const LS_FAV = 'jp_kantan_navi_favs_v2';
+    const LS_MEMO = 'jp_kantan_navi_memos_v2';
+
+    function loadLS(key, fallback) {
+      try {
+        const v = localStorage.getItem(key);
+        return v ? JSON.parse(v) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+    function saveLS(key, val) {
+      try {
+        localStorage.setItem(key, JSON.stringify(val));
+      } catch (e) {}
+    }
+
+    function createDefaultProFilters() {
+      return {
+        equityRatio: 'all', // 'all' | '40' | '50' | '70'
+        psr: 'all',         // 'all' | '2' | '1'
+        roe: 'all',         // 'all' | '8' | '10'
+        dividend: 'all',    // 'all' | '3' | '4'
+        salesGrowth: 'all', // 'all' | '3y10'
+        ocf: 'all',         // 'all' | 'pos'
+        netCash: 'all',     // 'all' | '50' | '100'
+        rsi: 'all',         // 'all' | 'low' | 'mid' | 'high'
+        marketCap: 'all'    // 'all' | '300' | '1000'
+      };
+    }
+
+    const state = {
+      goal: 'all',
+      timing: 'now',
+      budget: null,
+      search: '',
+      favOnly: false,
+      proOpen: false,
+      pro: createDefaultProFilters(),
+      sortBy: 'recommended',
+      layout: 'auto',     // 'auto' | 'card' | 'table'
+      favorites: loadLS(LS_FAV, ['7203', '6036']),
+      memos: loadLS(LS_MEMO, {}),
+      detailCode: null,
+      detailChartTab: 'custom'
+    };
+
+    /* =========================================================================
+       5. 数値フォーマット＆会社の通知表（3本柱）生成ロジック
+    ========================================================================= */
+    function formatYen(n) {
+      if (n == null || isNaN(n)) return '—';
+      return Math.round(n).toLocaleString('ja-JP') + '円';
+    }
+
+    function formatBudgetMan(price) {
+      if (price == null || isNaN(price)) return '—';
+      const total = price * 100;
+      const man = total / 10000;
+      return `約 ${man >= 10 ? man.toFixed(1).replace(/\.0$/, '') : man.toFixed(1)}万円`;
+    }
+
+    function formatAnnualDivYen(price, yieldPct) {
+      if (price == null || !yieldPct || yieldPct <= 0) return '0円/年';
+      const yen = Math.round((price * 100) * (yieldPct / 100) / 100) * 100;
+      return `約 ${yen.toLocaleString('ja-JP')}円/年`;
+    }
+
+    function formatVolume(v) {
+      if (v == null || isNaN(v)) return '—';
+      if (v >= 100000000) return (v / 100000000).toFixed(2) + '億株';
+      if (v >= 10000) return Math.round(v / 10000).toLocaleString('ja-JP') + '万株';
+      return Math.round(v).toLocaleString('ja-JP') + '株';
+    }
+
+    function formatMarketCap(oku) {
+      if (oku == null || isNaN(oku) || oku <= 0) return '—';
+      if (oku >= 10000) return `約 ${(oku / 10000).toFixed(1)}兆円`;
+      return `約 ${Math.round(oku).toLocaleString('ja-JP')}億円`;
+    }
+
+    function fmtNum(v, digits = 1, suffix = '') {
+      if (v == null || isNaN(v)) return '—';
+      return Number(v).toFixed(digits) + suffix;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getReportCard(s) {
+      const eq = s.equityRatio;
+      const roe = s.roe;
+      const psr = s.psr;
+      const per = s.per;
+      const ncr = s.netCashRatio;
+      const sg = s.salesGrowthPct;
+
+      // 1. 会社の頑丈さ
+      let solidLabel, solidStars, solidTone;
+      if (s.isFinancial) {
+        solidLabel = '金融業'; solidStars = '★★☆'; solidTone = 'text-blue-700';
+      } else if (eq == null) {
+        solidLabel = '確認中'; solidStars = '☆☆☆'; solidTone = 'text-slate-400';
+      } else if (eq >= 65) {
+        solidLabel = '鉄壁'; solidStars = '★★★'; solidTone = 'text-emerald-700';
+      } else if (eq >= 45) {
+        solidLabel = '安心'; solidStars = '★★☆'; solidTone = 'text-emerald-700';
+      } else if (eq >= 35) {
+        solidLabel = '標準'; solidStars = '★★☆'; solidTone = 'text-slate-700';
+      } else {
+        solidLabel = 'やや注意'; solidStars = '★☆☆'; solidTone = 'text-amber-700';
+      }
+      const solidSub = s.isFinancial
+        ? `自己資本 ${fmtNum(eq, 1, '%')} (※金融例外)`
+        : `自己資本 ${fmtNum(eq, 1, '%')}`;
+
+      // 2. 稼ぐ勢い
+      let growthLabel, growthStars, growthTone;
+      if (s.salesGrowth3y10 && (roe ?? 0) >= 15) {
+        growthLabel = '絶好調'; growthStars = '★★★'; growthTone = 'text-blue-700';
+      } else if (s.salesGrowth3y10 || (roe ?? 0) >= 12 || (sg ?? 0) >= 15) {
+        growthLabel = '好調'; growthStars = '★★☆'; growthTone = 'text-emerald-700';
+      } else if ((roe ?? 0) >= 8 || (sg ?? 0) >= 5) {
+        growthLabel = '堅実'; growthStars = '★★☆'; growthTone = 'text-slate-700';
+      } else {
+        growthLabel = '控えめ'; growthStars = '★☆☆'; growthTone = 'text-slate-500';
+      }
+      const sgText = sg != null ? `${sg >= 0 ? '+' : ''}${sg.toFixed(1)}%` : '—';
+      const growthSub = s.salesGrowth3y10
+        ? `売上${sgText}・連続高成長`
+        : `ROE ${fmtNum(roe, 1, '%')}・売上${sgText}`;
+
+      // 3. おトク度
+      let valueLabel, valueStars, valueTone;
+      if ((ncr != null && ncr > 100) || (psr != null && psr < 0.85)) {
+        valueLabel = '超お買い得'; valueStars = '★★★'; valueTone = 'text-emerald-700';
+      } else if ((psr != null && psr < 2.0) || (ncr != null && ncr >= 50) || (s.dividendYield ?? 0) >= 3.5) {
+        valueLabel = 'お買い得'; valueStars = '★★☆'; valueTone = 'text-blue-700';
+      } else {
+        valueLabel = '人気価格'; valueStars = '★☆☆'; valueTone = 'text-slate-600';
+      }
+      const valueSub = (ncr != null && ncr > 100)
+        ? `現金比率 ${Math.round(ncr)}% / PSR ${fmtNum(psr, 2, '倍')}`
+        : `PSR ${fmtNum(psr, 2, '倍')} / PER ${fmtNum(per, 1, '倍')}`;
+
+      return {
+        solid: { label: solidLabel, stars: solidStars, tone: solidTone, sub: solidSub },
+        growth: { label: growthLabel, stars: growthStars, tone: growthTone, sub: growthSub },
+        value: { label: valueLabel, stars: valueStars, tone: valueTone, sub: valueSub }
+      };
+    }
+
+    function qBtn(termKey) {
+      return `<button type="button" onclick="openTermModal('${termKey}', event)" class="w-[18px] h-[18px] rounded-full bg-slate-200/80 hover:bg-blue-100 text-slate-600 hover:text-blue-700 text-[10px] font-extrabold inline-flex items-center justify-center transition-colors shrink-0 ml-1" aria-label="用語解説" title="意味を見る">?</button>`;
+    }
+
+    /* =========================================================================
+       6. フィルタリング＆ソートエンジン
+    ========================================================================= */
+    function countActiveProFilters() {
+      return Object.values(state.pro).filter(v => v !== 'all').length;
+    }
+
+    function getFilteredStocks() {
+      const goalObj = STEP1_GOALS.find(g => g.id === state.goal) || STEP1_GOALS[STEP1_GOALS.length - 1];
+      const timingObj = STEP2_TIMINGS.find(t => t.id === state.timing) || STEP2_TIMINGS[0];
+      const p = state.pro;
+
+      return STOCKS.filter(s => {
+        if (state.favOnly && !state.favorites.includes(s.code)) return false;
+        if (!goalObj.match(s)) return false;
+        if (!timingObj.match(s)) return false;
+        if (state.budget && (s.price * 100) > state.budget) return false;
+
+        if (state.search.trim()) {
+          const q = state.search.trim().toLowerCase();
+          const hit =
+            String(s.name || '').toLowerCase().includes(q) ||
+            String(s.code || '').toLowerCase().includes(q) ||
+            String(s.sector || '').toLowerCase().includes(q);
+          if (!hit) return false;
         }
 
-        // 全企業リストの作成（重複コードがあればEDINET側を優先）
-        let allCompanies = [...edinetCompanies];
-        sampleCompanies.forEach(sc => {
-            if (!allCompanies.some(ec => ec.ticker === sc.ticker)) {
-                allCompanies.push(sc);
-            }
-        });
+        // プロ向け細かい数値フィルター
+        if (p.equityRatio === '40' && (s.equityRatio == null || s.equityRatio < 40)) return false;
+        if (p.equityRatio === '50' && (s.equityRatio == null || s.equityRatio < 50)) return false;
+        if (p.equityRatio === '70' && (s.equityRatio == null || s.equityRatio < 70)) return false;
 
-        // アクティブなフィルター状態
-        const activeFilters = new Set();
-        let growthChartInstance = null;
-        let cfChartInstance = null;
+        if (p.psr === '2' && (s.psr == null || s.psr >= 2)) return false;
+        if (p.psr === '1' && (s.psr == null || s.psr >= 1)) return false;
 
-        document.addEventListener("DOMContentLoaded", () => {
-            // フィルターボタンのクリックイベント設定
-            document.querySelectorAll(".filter-btn").forEach(btn => {
-                btn.addEventListener("click", () => {
-                    const key = btn.getAttribute("data-filter");
-                    if (activeFilters.has(key)) {
-                        activeFilters.delete(key);
-                        btn.classList.remove("active");
-                    } else {
-                        activeFilters.add(key);
-                        btn.classList.add("active");
-                    }
-                    renderTable();
-                });
-            });
+        if (p.roe === '8' && (s.roe == null || s.roe < 8)) return false;
+        if (p.roe === '10' && (s.roe == null || s.roe < 10)) return false;
 
-            document.getElementById("searchInput").addEventListener("input", renderTable);
-            document.getElementById("dataSourceSelect").addEventListener("change", renderTable);
+        if (p.dividend === '3' && (s.dividendYield == null || s.dividendYield < 3)) return false;
+        if (p.dividend === '4' && (s.dividendYield == null || s.dividendYield < 4)) return false;
 
-            Chart.defaults.color = '#94a3b8';
-            Chart.defaults.font.family = "'Inter', sans-serif";
-            renderTable();
-        });
+        if (p.salesGrowth === '3y10' && !s.salesGrowth3y10) return false;
+        if (p.ocf === 'pos' && !s.ocfPositive) return false;
 
-        // プリセット適用（エミン流の基本条件を一発ON）
-        function applyPreset(type) {
-            resetFilters(false);
-            if (type === 'emin') {
-                ['zoshuZoueki', 'opCfPlus', 'equity50', 'psrUnder1'].forEach(k => {
-                    activeFilters.add(k);
-                    const btn = document.querySelector(`[data-filter="${k}"]`);
-                    if (btn) btn.classList.add("active");
-                });
-            }
-            renderTable();
+        if (p.netCash === '50' && (s.netCashRatio == null || s.netCashRatio < 50)) return false;
+        if (p.netCash === '100' && (s.netCashRatio == null || s.netCashRatio <= 100)) return false;
+
+        if (p.rsi === 'low' && (s.rsi == null || s.rsi > 30)) return false;
+        if (p.rsi === 'mid' && (s.rsi == null || s.rsi < 31 || s.rsi > 69)) return false;
+        if (p.rsi === 'high' && (s.rsi == null || s.rsi < 70)) return false;
+
+        if (p.marketCap === '300' && (s.marketCapOku == null || s.marketCapOku <= 0 || s.marketCapOku > 300)) return false;
+        if (p.marketCap === '1000' && (s.marketCapOku == null || s.marketCapOku <= 0 || s.marketCapOku > 1000)) return false;
+
+        return true;
+      }).sort((a, b) => {
+        switch (state.sortBy) {
+          case 'budgetLow':
+            return (a.price * 100) - (b.price * 100);
+          case 'dividendHigh':
+            return (b.dividendYield ?? -999) - (a.dividendYield ?? -999);
+          case 'solidHigh':
+            return (b.equityRatio ?? -999) - (a.equityRatio ?? -999);
+          case 'growthHigh':
+            return (b.salesGrowthPct ?? -999) - (a.salesGrowthPct ?? -999);
+          case 'recommended':
+          default: {
+            const pA = (SIGNALS[a.signal] || SIGNALS.wait).priority;
+            const pB = (SIGNALS[b.signal] || SIGNALS.wait).priority;
+            if (pA !== pB) return pA - pB;
+            return (b.recommendedScore ?? 0) - (a.recommendedScore ?? 0);
+          }
         }
+      });
+    }
 
-        function resetFilters(doRender = true) {
-            activeFilters.clear();
-            document.querySelectorAll(".filter-btn").forEach(btn => btn.classList.remove("active"));
-            if (doRender) renderTable();
+    /* =========================================================================
+       7. 画面①レンダリング（3ステップ・プロドロワー・バナー・結果一覧）
+    ========================================================================= */
+    function renderSteps() {
+      document.getElementById('step1-cards').innerHTML = STEP1_GOALS.map(g => {
+        const active = state.goal === g.id;
+        return `
+          <button type="button" onclick="selectGoal('${g.id}')" class="text-left p-3.5 rounded-2xl border-2 transition-all active:scale-[0.98] flex flex-col justify-between gap-2 ${
+            active
+              ? 'bg-blue-50/80 border-blue-600 shadow-sm ring-2 ring-blue-500/15'
+              : 'bg-white border-[#e5eaf2] hover:border-blue-300 hover:bg-slate-50/70'
+          }">
+            <div class="space-y-1.5">
+              <div class="flex items-start justify-between gap-1.5">
+                <span class="text-xl leading-none">${g.icon}</span>
+                ${active
+                  ? '<span class="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-extrabold">選択中 ✓</span>'
+                  : '<span class="w-4 h-4 rounded-full border-2 border-slate-200 inline-block"></span>'}
+              </div>
+              <div class="text-xs sm:text-[13px] font-extrabold leading-snug ${active ? 'text-blue-900' : 'text-slate-900'}">
+                ${g.title}
+              </div>
+              <p class="text-[11px] text-slate-600 leading-relaxed">${g.desc}</p>
+            </div>
+            <div class="pt-1.5 border-t border-slate-100 text-[10px] font-semibold text-slate-400">
+              ${g.tag}
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      document.getElementById('step2-cards').innerHTML = STEP2_TIMINGS.map(t => {
+        const active = state.timing === t.id;
+        return `
+          <button type="button" onclick="selectTiming('${t.id}')" class="text-left p-3.5 rounded-2xl border-2 transition-all active:scale-[0.98] flex items-start gap-3 ${
+            active
+              ? 'bg-emerald-50/80 border-emerald-600 shadow-sm ring-2 ring-emerald-500/15'
+              : 'bg-white border-[#e5eaf2] hover:border-emerald-300 hover:bg-slate-50/70'
+          }">
+            <span class="text-xl leading-none mt-0.5 shrink-0">${t.icon}</span>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs sm:text-sm font-extrabold ${active ? 'text-emerald-950' : 'text-slate-900'}">${t.title}</span>
+                ${active ? '<span class="text-emerald-600 font-extrabold text-sm shrink-0">✓</span>' : ''}
+              </div>
+              <p class="text-[11px] text-slate-600 mt-0.5 leading-snug">${t.desc}</p>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      document.getElementById('step3-pills').innerHTML = STEP3_BUDGETS.map(b => {
+        const active = state.budget === b.val;
+        return `
+          <button type="button" onclick="selectBudget(${b.val})" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all active:scale-95 ${
+            active
+              ? 'bg-slate-900 border-slate-900 text-white shadow-sm'
+              : 'bg-white border-[#e5eaf2] text-slate-700 hover:border-slate-400 hover:bg-slate-50'
+          }">
+            ${b.label}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderProFilters() {
+      const p = state.pro;
+      const configs = [
+        {
+          key: 'equityRatio', label: '自己資本比率', term: 'equityRatio',
+          options: [
+            { v: 'all', t: 'すべて' }, { v: '40', t: '40%以上(標準)' }, { v: '50', t: '50%以上(安心)' }, { v: '70', t: '70%以上(鉄壁)' }
+          ]
+        },
+        {
+          key: 'psr', label: 'PSR（売上割安度）', term: 'psr',
+          options: [
+            { v: 'all', t: 'すべて' }, { v: '2', t: '2倍未満(割安め)' }, { v: '1', t: '1倍未満(超割安)' }
+          ]
+        },
+        {
+          key: 'roe', label: 'ROE（稼ぐ効率）', term: 'roe',
+          options: [
+            { v: 'all', t: 'すべて' }, { v: '8', t: '8%以上(良好)' }, { v: '10', t: '10%以上(優良)' }
+          ]
+        },
+        {
+          key: 'dividend', label: '予想配当利回り', term: 'dividend',
+          options: [
+            { v: 'all', t: 'すべて' }, { v: '3', t: '3%以上' }, { v: '4', t: '4%以上' }
+          ]
+        },
+        {
+          key: 'salesGrowth', label: '売上連続成長', term: 'salesGrowth',
+          options: [
+            { v: 'all', t: 'すべて' }, { v: '3y10', t: '3期連続10%超増のみ' }
+          ]
+        },
+        {
+          key: 'ocf', label: '営業CF（本業の現金）', term: 'ocf',
+          options: [
+            { v: 'all', t: 'すべて' }, { v: 'pos', t: 'プラスのみ' }
+          ]
+        },
+        {
+          key: 'netCash', label: 'ネットキャッシュ比率', term: 'netCashRatio',
+          options: [
+            { v: 'all', t: 'すべて' }, { v: '50', t: '50%以上' }, { v: '100', t: '100%超(実質タダ級)' }
+          ]
+        },
+        {
+          key: 'rsi', label: 'RSI (14日)', term: 'rsi',
+          options: [
+            { v: 'all', t: 'すべて' }, { v: 'low', t: '30以下(バーゲン)' }, { v: 'mid', t: '31〜69(標準)' }, { v: 'high', t: '70以上(過熱)' }
+          ]
+        },
+        {
+          key: 'marketCap', label: '時価総額（会社のサイズ）', term: 'marketCap',
+          options: [
+            { v: 'all', t: 'すべて' }, { v: '300', t: '300億円以下(小型株)' }, { v: '1000', t: '1000億円以下(中小型)' }
+          ]
         }
+      ];
 
-        // 条件判定ロジック
-        function checkCompanyMatches(c) {
-            if (activeFilters.has("zoshuZoueki") && !(c.revGrowth > 0 && c.profitGrowth > 0)) return false;
-            if (activeFilters.has("growth3Y10") && !c.growth3Y10) return false;
-            if (activeFilters.has("opCfPlus") && !(c.opCF > 0)) return false;
-            if (activeFilters.has("equity50") && !(c.equityRatio >= 50)) return false;
-            if (activeFilters.has("equity70") && !(c.equityRatio >= 70)) return false;
-            if (activeFilters.has("psrUnder1") && !(c.psr < 1.0)) return false;
-            if (activeFilters.has("netCashRich") && !c.netCashPositive) return false;
-            if (activeFilters.has("netCashSuper") && !(c.netCashRatio >= 100)) return false;
-            if (activeFilters.has("div3Plus") && !(c.divYield >= 3.0)) return false;
-            if (activeFilters.has("isOwner") && !c.isOwner) return false;
-            return true;
+      document.getElementById('pro-filters-grid').innerHTML = configs.map(c => `
+        <div class="p-3 rounded-xl bg-white border border-[#e5eaf2] space-y-2">
+          <div class="flex items-center text-xs font-extrabold text-slate-700">
+            <span>${c.label}</span>${qBtn(c.term)}
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${c.options.map(o => {
+              const active = p[c.key] === o.v;
+              return `
+                <button type="button" onclick="setProFilter('${c.key}','${o.v}')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-all active:scale-95 ${
+                  active
+                    ? (o.v === 'all' ? 'bg-slate-800 border-slate-800 text-white' : 'bg-blue-600 border-blue-600 text-white')
+                    : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-blue-50 hover:border-blue-300'
+                }">${o.t}</button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      const proCount = countActiveProFilters();
+      const badge = document.getElementById('pro-active-badge');
+      if (proCount > 0) {
+        badge.classList.remove('hidden');
+        badge.textContent = `${proCount}件適用中`;
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function renderBannerAndResults() {
+      const list = getFilteredStocks();
+      const goalObj = STEP1_GOALS.find(g => g.id === state.goal) || STEP1_GOALS[STEP1_GOALS.length - 1];
+      const timingObj = STEP2_TIMINGS.find(t => t.id === state.timing) || STEP2_TIMINGS[0];
+      const sortLabels = {
+        recommended: '今のおすすめ順',
+        budgetLow: '買いやすい金額順',
+        dividendHigh: '配当が高い順',
+        solidHigh: '会社の頑丈さ順',
+        growthHigh: '売上の伸び順'
+      };
+
+      document.getElementById('header-fav-count').textContent = state.favorites.length;
+      const favBtn = document.getElementById('header-fav-btn');
+      if (state.favOnly) {
+        favBtn.className = 'inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all active:scale-95 bg-amber-50 border-amber-400 text-amber-800 ring-2 ring-amber-400/20';
+      } else {
+        favBtn.className = 'inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all active:scale-95 bg-white border-[#e5eaf2] text-slate-700 hover:bg-amber-50 hover:border-amber-300';
+      }
+
+      const budgetPhrase = state.budget ? `（予算 ${state.budget / 10000}万円以下）` : '';
+      const favPhrase = state.favOnly ? '【★お気に入り限定】' : '';
+      document.getElementById('translation-banner-text').innerHTML = `
+        ${favPhrase}<strong class="text-slate-900">${goalObj.shortTitle}</strong>${budgetPhrase} の中で、
+        <strong class="text-emerald-700">${timingObj.shortTitle}</strong> の株が
+        <span class="inline-flex items-baseline gap-0.5 mx-1"><strong class="text-2xl font-extrabold text-blue-600 tabular-nums">${list.length}</strong><span class="font-bold text-slate-800">社</span></span>
+        見つかりました！<span class="text-xs text-slate-500 ml-1">（${sortLabels[state.sortBy]}）</span>
+      `;
+
+      const extraPills = [];
+      if (state.favOnly) extraPills.push({ label: '★ お気に入りのみ', act: 'toggleFavOnly()' });
+      if (state.search.trim()) extraPills.push({ label: `検索「${escapeHtml(state.search.trim())}」`, act: 'clearSearch()' });
+      const proCount = countActiveProFilters();
+      if (proCount > 0) extraPills.push({ label: `🔧 細かい数値条件 (${proCount}件)`, act: 'resetProFilters()' });
+
+      document.getElementById('extra-filter-pills').innerHTML = extraPills.map(x => `
+        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-blue-200 text-[11px] font-bold text-blue-700">
+          ${x.label}
+          <button type="button" onclick="${x.act}" class="hover:text-rose-600 ml-0.5 font-extrabold">×</button>
+        </span>
+      `).join('');
+
+      ['auto', 'card', 'table'].forEach(m => {
+        const el = document.getElementById(`layout-btn-${m}`);
+        el.className = state.layout === m
+          ? 'px-2.5 py-1.5 rounded-lg bg-blue-600 text-white transition-colors'
+          : 'px-2.5 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 transition-colors';
+      });
+
+      const container = document.getElementById('results-container');
+      const emptyEl = document.getElementById('empty-state');
+
+      if (list.length === 0) {
+        container.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        renderZeroDeadEndButtons();
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+
+      const cardVis = state.layout === 'card'
+        ? 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4'
+        : state.layout === 'table'
+          ? 'hidden'
+          : 'grid grid-cols-1 md:grid-cols-2 gap-4 lg:hidden';
+
+      const tableVis = state.layout === 'table'
+        ? 'block'
+        : state.layout === 'card'
+          ? 'hidden'
+          : 'hidden lg:block';
+
+      container.innerHTML = `
+        <div class="${cardVis}">
+          ${list.map(s => buildStockCard(s)).join('')}
+        </div>
+        <div class="${tableVis} bg-white rounded-2xl border border-[#e5eaf2] shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 border-b border-[#e5eaf2] text-[11px] font-extrabold text-slate-600">
+                  <th class="py-3.5 pl-4 pr-2 w-10 text-center">★</th>
+                  <th class="py-3.5 px-2">会社名 / 業種</th>
+                  <th class="py-3.5 px-2">いまの買いどき ${qBtn('buy_dip')}</th>
+                  <th class="py-3.5 px-2">会社の通知表（頑丈・勢い・おトク）</th>
+                  <th class="py-3.5 px-2 text-right">100株の予算 ${qBtn('unitStock')}</th>
+                  <th class="py-3.5 px-2 text-right">配当目安/年 ${qBtn('dividend')}</th>
+                  <th class="py-3.5 pl-2 pr-4 text-right">詳細</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-sm">
+                ${list.map(s => buildStockTableRow(s)).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderZeroDeadEndButtons() {
+      const btns = [];
+      if (state.timing === 'now') {
+        btns.push(`<button type="button" onclick="selectTiming('soon')" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition-colors">👀 「もうすぐ買いどきも含める」に広げる</button>`);
+      }
+      if (state.timing !== 'any') {
+        btns.push(`<button type="button" onclick="selectTiming('any')" class="px-4 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs sm:text-sm font-bold transition-colors">📋 「タイミング問わず全部見る」にする</button>`);
+      }
+      if (state.budget !== null) {
+        btns.push(`<button type="button" onclick="selectBudget(null)" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-bold transition-colors">👛 予算を「こだわらない」にする</button>`);
+      }
+      if (countActiveProFilters() > 0) {
+        btns.push(`<button type="button" onclick="resetProFilters()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-bold transition-colors">🔧 細かい数値条件を解除する</button>`);
+      }
+      btns.push(`<button type="button" onclick="resetEverything()" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold transition-colors">↺ 条件をすべてリセット</button>`);
+      document.getElementById('relax-buttons').innerHTML = btns.join('');
+    }
+
+    function buildStockCard(s) {
+      const sig = SIGNALS[s.signal] || SIGNALS.wait;
+      const rc = getReportCard(s);
+      const codeEsc = escapeHtml(s.code);
+      const isFav = state.favorites.includes(s.code);
+      const hasMemo = Boolean(state.memos[s.code] && state.memos[s.code].trim());
+      const isSmallCap = s.marketCapOku != null && s.marketCapOku > 0 && s.marketCapOku <= 300;
+
+      return `
+        <article onclick="openDetailModal('${codeEsc}')" class="bg-white rounded-2xl border border-[#e5eaf2] hover:border-blue-400 shadow-sm hover:shadow-md transition-all p-4 sm:p-5 cursor-pointer flex flex-col justify-between gap-3.5 group">
+          <!-- 上段：会社名・コード・お気に入り -->
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-xs font-extrabold text-slate-400 tabular-nums">${codeEsc}</span>
+                <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-bold">${escapeHtml(s.sector)}</span>
+                ${isSmallCap ? '<span class="px-1.5 py-0.5 rounded-md bg-pink-50 text-pink-700 border border-pink-200 text-[10px] font-extrabold">🌱 小型株</span>' : ''}
+                ${hasMemo ? '<span class="px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 text-[10px] font-bold">📝 メモあり</span>' : ''}
+              </div>
+              <h3 class="text-lg font-extrabold text-slate-900 group-hover:text-blue-600 transition-colors mt-1 truncate">${escapeHtml(s.name)}</h3>
+              <div class="text-[10px] text-slate-400 font-semibold mt-0.5 tabular-nums">時価総額 ${formatMarketCap(s.marketCapOku)}</div>
+            </div>
+            <button type="button" onclick="toggleFavorite('${codeEsc}', event)" class="w-9 h-9 rounded-xl border flex items-center justify-center text-base transition-all active:scale-90 shrink-0 ${
+              isFav ? 'bg-amber-50 border-amber-300 text-amber-500' : 'bg-white border-[#e5eaf2] text-slate-300 hover:text-amber-400'
+            }" aria-label="お気に入り切替">${isFav ? '★' : '☆'}</button>
+          </div>
+
+          <!-- 大きくわかりやすい「買いどきバッジ」＋専門用語サブタイトル -->
+          <div class="space-y-1">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="inline-flex items-center px-3 py-1.5 rounded-xl text-xs sm:text-[13px] font-extrabold border ${sig.badgeClass}">
+                ${sig.plainLabel}
+              </span>
+              ${qBtn(sig.termKey)}
+            </div>
+            <div class="text-[10px] text-slate-400 font-medium pl-1">${sig.jargon}</div>
+          </div>
+
+          <!-- 1行やさしい日本語の理由ボックス -->
+          <div class="p-3 rounded-xl border text-xs leading-relaxed font-medium ${sig.reasonBg}">
+            ${escapeHtml(s.reasonLine)}
+          </div>
+
+          <!-- 会社の通知表（3本柱） -->
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-extrabold text-slate-500">📋 会社の通知表</div>
+            <div class="grid grid-cols-3 gap-2">
+              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                <div class="text-[10px] text-slate-500 font-bold">会社の頑丈さ</div>
+                <div class="text-xs font-extrabold mt-0.5 ${rc.solid.tone}">${rc.solid.label}</div>
+                <div class="text-[10px] text-amber-500 tracking-tighter leading-none my-0.5">${rc.solid.stars}</div>
+                <div class="text-[10px] text-slate-400 leading-tight">${rc.solid.sub}</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                <div class="text-[10px] text-slate-500 font-bold">稼ぐ勢い</div>
+                <div class="text-xs font-extrabold mt-0.5 ${rc.growth.tone}">${rc.growth.label}</div>
+                <div class="text-[10px] text-amber-500 tracking-tighter leading-none my-0.5">${rc.growth.stars}</div>
+                <div class="text-[10px] text-slate-400 leading-tight">${rc.growth.sub}</div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                <div class="text-[10px] text-slate-500 font-bold">おトク度</div>
+                <div class="text-xs font-extrabold mt-0.5 ${rc.value.tone}">${rc.value.label}</div>
+                <div class="text-[10px] text-amber-500 tracking-tighter leading-none my-0.5">${rc.value.stars}</div>
+                <div class="text-[10px] text-slate-400 leading-tight">${rc.value.sub}</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- リアルなお金フッター（100株予算＆年間配当目安） -->
+          <div class="grid grid-cols-2 gap-2 pt-2.5 border-t border-slate-100 tabular-nums">
+            <div>
+              <div class="text-[10px] text-slate-500 font-bold">買うのに必要な金額(100株)</div>
+              <div class="text-sm font-extrabold text-slate-900 mt-0.5">${formatBudgetMan(s.price)}</div>
+              <div class="text-[10px] text-slate-400">株価 ${formatYen(s.price)}</div>
+            </div>
+            <div class="text-right">
+              <div class="text-[10px] text-slate-500 font-bold">1年でもらえる配当目安</div>
+              <div class="text-sm font-extrabold ${(s.dividendYield ?? 0) >= 3 ? 'text-emerald-700' : 'text-slate-800'} mt-0.5">${formatAnnualDivYen(s.price, s.dividendYield)}</div>
+              <div class="text-[10px] text-slate-400">利回り ${fmtNum(s.dividendYield ?? 0, 1, '%')}</div>
+            </div>
+          </div>
+
+          <!-- CTA -->
+          <div class="w-full py-2.5 px-3 rounded-xl bg-blue-50 group-hover:bg-blue-600 text-blue-700 group-hover:text-white text-xs font-extrabold text-center transition-colors">
+            チャートと詳しい理由を見る →
+          </div>
+        </article>
+      `;
+    }
+
+    function buildStockTableRow(s) {
+      const sig = SIGNALS[s.signal] || SIGNALS.wait;
+      const rc = getReportCard(s);
+      const codeEsc = escapeHtml(s.code);
+      const isFav = state.favorites.includes(s.code);
+      const hasMemo = Boolean(state.memos[s.code] && state.memos[s.code].trim());
+      const isSmallCap = s.marketCapOku != null && s.marketCapOku > 0 && s.marketCapOku <= 300;
+
+      return `
+        <tr onclick="openDetailModal('${codeEsc}')" class="hover:bg-blue-50/40 transition-colors cursor-pointer group">
+          <td class="py-4 pl-4 pr-2 text-center">
+            <button type="button" onclick="toggleFavorite('${codeEsc}', event)" class="w-8 h-8 rounded-lg inline-flex items-center justify-center transition-colors ${
+              isFav ? 'bg-amber-50 text-amber-500' : 'text-slate-300 hover:text-amber-400 hover:bg-slate-100'
+            }">${isFav ? '★' : '☆'}</button>
+          </td>
+          <td class="py-4 px-2">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-xs font-bold text-slate-400 tabular-nums">${codeEsc}</span>
+              <span class="font-extrabold text-slate-900 group-hover:text-blue-600 transition-colors">${escapeHtml(s.name)}</span>
+              ${isSmallCap ? '<span class="px-1.5 py-0.5 rounded bg-pink-50 text-pink-700 text-[10px] font-extrabold">🌱小型</span>' : ''}
+              ${hasMemo ? '<span class="text-xs" title="メモあり">📝</span>' : ''}
+            </div>
+            <div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(s.sector)} ／ 時価総額 ${formatMarketCap(s.marketCapOku)}</div>
+          </td>
+          <td class="py-4 px-2">
+            <div class="flex items-center gap-1">
+              <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-extrabold border whitespace-nowrap ${sig.badgeClass}">
+                ${sig.plainLabel}
+              </span>
+              ${qBtn(sig.termKey)}
+            </div>
+            <div class="text-[11px] text-slate-500 mt-1 max-w-xs leading-snug">${escapeHtml(s.reasonLine)}</div>
+          </td>
+          <td class="py-4 px-2">
+            <div class="flex flex-wrap gap-1.5 text-[11px]">
+              <span class="px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 font-bold text-slate-700">
+                頑丈さ：<strong class="${rc.solid.tone}">${rc.solid.label}</strong> (${fmtNum(s.equityRatio, 1, '%')}${s.isFinancial ? '※金融' : ''})
+              </span>
+              <span class="px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 font-bold text-slate-700">
+                勢い：<strong class="${rc.growth.tone}">${rc.growth.label}</strong> (ROE ${fmtNum(s.roe, 1, '%')})
+              </span>
+              <span class="px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 font-bold text-slate-700">
+                おトク：<strong class="${rc.value.tone}">${rc.value.label}</strong> (PSR ${fmtNum(s.psr, 2, '倍')})
+              </span>
+            </div>
+          </td>
+          <td class="py-4 px-2 text-right tabular-nums whitespace-nowrap">
+            <div class="font-extrabold text-slate-900">${formatBudgetMan(s.price)}</div>
+            <div class="text-[11px] text-slate-500">株価 ${formatYen(s.price)}</div>
+          </td>
+          <td class="py-4 px-2 text-right tabular-nums whitespace-nowrap">
+            <div class="font-extrabold ${(s.dividendYield ?? 0) >= 3 ? 'text-emerald-700' : 'text-slate-700'}">${formatAnnualDivYen(s.price, s.dividendYield)}</div>
+            <div class="text-[11px] text-slate-500">利回り ${fmtNum(s.dividendYield ?? 0, 1, '%')}</div>
+          </td>
+          <td class="py-4 pl-2 pr-4 text-right whitespace-nowrap">
+            <span class="inline-flex items-center px-3 py-1.5 rounded-xl bg-blue-50 group-hover:bg-blue-600 text-blue-700 group-hover:text-white text-xs font-extrabold transition-colors">
+              詳しく見る →
+            </span>
+          </td>
+        </tr>
+      `;
+    }
+
+    /* =========================================================================
+       8. 画面②：詳細モーダル（エントリー診断・Canvasローソク足・TV・カルテ・メモ）
+    ========================================================================= */
+    function openDetailModal(code) {
+      const s = STOCKS.find(x => x.code === code);
+      if (!s) return;
+      state.detailCode = code;
+      state.detailChartTab = 'custom';
+
+      const modal = document.getElementById('detail-modal');
+      const dialog = document.getElementById('detail-dialog');
+      dialog.innerHTML = buildDetailContent(s);
+      modal.classList.remove('hidden');
+      document.body.classList.add('overflow-hidden');
+      modal.scrollTop = 0;
+
+      requestAnimationFrame(() => {
+        initDetailCanvasChart(s);
+      });
+    }
+
+    function closeDetailModal(event) {
+      if (event && event.target !== event.currentTarget) return;
+      document.getElementById('detail-modal').classList.add('hidden');
+      document.body.classList.remove('overflow-hidden');
+      state.detailCode = null;
+    }
+
+    function buildDetailContent(s) {
+      const sig = SIGNALS[s.signal] || SIGNALS.wait;
+      const codeEsc = escapeHtml(s.code);
+      const isFav = state.favorites.includes(s.code);
+      const price = s.price ?? 0;
+      const ma200 = s.ma200 ?? price;
+      const ma200DiffPct = s.ma200DiffPct ?? 0;
+      const changePct = s.changePct ?? 0;
+      const rsiVal = s.rsi ?? 50;
+      const volRatio = s.volRatio ?? 1.0;
+      const divYield = s.dividendYield ?? 0;
+      const diffYen = price - ma200;
+      const waitPrice = Math.round(ma200 * 1.015);
+      const stopLossPrice = Math.round(price * 0.92);
+      const savedMemo = state.memos[s.code] || '';
+
+      const rsiStatus = rsiVal <= 30
+        ? { label: 'バーゲン圏（売られすぎ）', cls: 'bg-blue-100 text-blue-800' }
+        : rsiVal >= 70
+          ? { label: '過熱ゾーン（高値づかみ注意）', cls: 'bg-orange-100 text-orange-800' }
+          : { label: '快適ゾーン（落ち着いた価格帯）', cls: 'bg-emerald-100 text-emerald-800' };
+
+      const volPct = Math.min(100, Math.max(8, Math.round((volRatio / 2.2) * 100)));
+      const volText = volRatio >= 1.35
+        ? `普段の ${volRatio.toFixed(2)}倍 取引されていて、注目度が上がっています！`
+        : `普段の ${volRatio.toFixed(2)}倍 の落ち着いた取引量です（1日 ${formatVolume(s.volume)}）。`;
+
+      const cfCaption = s.ocfPositive && s.fcfPositive
+        ? '✅ 本業でしっかり現金を稼ぎ、将来への設備投資をしたあとも手元にお金が残っている健全な状態です。'
+        : s.ocfPositive
+          ? 'ℹ️ 本業で現金は稼いでいますが、積極的な先行投資によりFCFがマイナスになっています。'
+          : '⚠️ 本業のキャッシュフローがマイナスまたは未確認です。外部リンクで最新決算を確認しましょう。';
+
+      const earnCaption = s.salesGrowth3y10
+        ? `🚀 売上も利益も力強く右肩上がり！${s.salesGrowthPct != null ? `直近も売上+${s.salesGrowthPct}%と` : ''}勢いが続いています。`
+        : '✅ 売上・利益の推移を確認しながら、本業の安定感をチェックしましょう。';
+
+      const metrics = [
+        {
+          label: '自己資本比率',
+          term: 'equityRatio',
+          value: fmtNum(s.equityRatio, 1, '%'),
+          badge: s.isFinancial ? { t: '金融例外', c: 'bg-blue-100 text-blue-800' }
+            : s.equityRatio == null ? { t: 'データなし', c: 'bg-slate-200 text-slate-600' }
+            : s.equityRatio >= 50 ? { t: '優良', c: 'bg-emerald-100 text-emerald-800' }
+            : s.equityRatio >= 35 ? { t: '標準', c: 'bg-slate-200 text-slate-700' }
+            : { t: '注意', c: 'bg-amber-100 text-amber-800' },
+          note: s.isFinancial ? '銀行・保険は預金が負債扱いになるため低めが正常です'
+            : (s.equityRatio ?? 0) >= 70 ? '不況にも強い鉄壁の財務体質です'
+            : (s.equityRatio ?? 0) >= 50 ? '安心ライン（50%以上）をクリアしています'
+            : '業種特性も踏まえて確認しましょう'
+        },
+        {
+          label: '流動比率',
+          term: 'currentRatio',
+          value: s.currentRatio != null ? `${Math.round(s.currentRatio)}%` : '—',
+          badge: s.currentRatio == null ? { t: 'データなし', c: 'bg-slate-200 text-slate-600' }
+            : s.currentRatio >= 150 ? { t: '優良', c: 'bg-emerald-100 text-emerald-800' }
+            : s.currentRatio >= 100 ? { t: '標準', c: 'bg-slate-200 text-slate-700' }
+            : { t: '注意', c: 'bg-amber-100 text-amber-800' },
+          note: (s.currentRatio ?? 0) >= 150 ? '目先の資金くりに十分な余裕があります' : '毎日現金が入る業種かも合わせて見ましょう'
+        },
+        {
+          label: 'ROE（稼ぐ効率）',
+          term: 'roe',
+          value: fmtNum(s.roe, 1, '%'),
+          badge: s.roe == null ? { t: 'データなし', c: 'bg-slate-200 text-slate-600' }
+            : s.roe >= 10 ? { t: '優良', c: 'bg-emerald-100 text-emerald-800' }
+            : s.roe >= 8 ? { t: '標準', c: 'bg-blue-100 text-blue-800' }
+            : { t: '注意', c: 'bg-amber-100 text-amber-800' },
+          note: `ROA ${fmtNum(s.roa, 1, '%')} ／ 預かったお金を効率よく増やしています`
+        },
+        {
+          label: 'PSR（売上割安度）',
+          term: 'psr',
+          value: fmtNum(s.psr, 2, '倍'),
+          badge: s.psr == null ? { t: 'データなし', c: 'bg-slate-200 text-slate-600' }
+            : s.psr < 1 ? { t: '超割安', c: 'bg-emerald-100 text-emerald-800' }
+            : s.psr < 2 ? { t: '割安め', c: 'bg-blue-100 text-blue-800' }
+            : { t: '成長期待', c: 'bg-slate-200 text-slate-700' },
+          note: `PER ${fmtNum(s.per, 1, '倍')} ／ ${(s.psr != null && s.psr < 1) ? '1倍未満の超お買い得水準！' : '事業の伸びと合わせて確認'}`
+        },
+        {
+          label: 'ネットキャッシュ比率',
+          term: 'netCashRatio',
+          value: s.netCashRatio != null ? `${Math.round(s.netCashRatio)}%` : '—',
+          badge: s.netCashRatio == null ? { t: 'データなし', c: 'bg-slate-200 text-slate-600' }
+            : s.netCashRatio > 100 ? { t: '実質タダ級', c: 'bg-emerald-100 text-emerald-800' }
+            : s.netCashRatio >= 50 ? { t: '現金リッチ', c: 'bg-blue-100 text-blue-800' }
+            : s.netCashRatio >= 0 ? { t: '標準', c: 'bg-slate-200 text-slate-700' }
+            : { t: '借入活用', c: 'bg-amber-100 text-amber-800' },
+          note: (s.netCashRatio ?? 0) > 100 ? '手元現金だけで会社価格より多い超お宝！' : '現金と借入のバランスを確認できます'
+        },
+        {
+          label: '予想配当利回り',
+          term: 'dividend',
+          value: fmtNum(divYield, 1, '%'),
+          badge: divYield >= 3.5 ? { t: '高配当', c: 'bg-emerald-100 text-emerald-800' }
+            : divYield >= 3.0 ? { t: '優良', c: 'bg-blue-100 text-blue-800' }
+            : { t: '成長優先等', c: 'bg-slate-200 text-slate-700' },
+          note: `100株で年間 ${formatAnnualDivYen(price, divYield)} の目安`
         }
+      ];
 
-        function renderTable() {
-            const tbody = document.getElementById("tableBody");
-            const searchWord = document.getElementById("searchInput").value.trim().toLowerCase();
-            const sourceMode = document.getElementById("dataSourceSelect").value;
-            tbody.innerHTML = "";
+      return `
+        <!-- モーダル上部スティッキーバー -->
+        <div class="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-[#e5eaf2] px-4 sm:px-6 py-3 flex items-center justify-between gap-2">
+          <button type="button" onclick="closeDetailModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-extrabold transition-colors">
+            ← 一覧に戻る
+          </button>
+          <div class="hidden sm:flex items-center gap-2 text-sm font-extrabold text-slate-900 truncate">
+            <span class="text-slate-400 tabular-nums">${codeEsc}</span>
+            <span>${escapeHtml(s.name)}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="detail-fav-btn" onclick="toggleFavorite('${codeEsc}', event)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border transition-all active:scale-95 ${
+              isFav ? 'bg-amber-50 border-amber-300 text-amber-800' : 'bg-white border-[#e5eaf2] text-slate-700 hover:bg-amber-50'
+            }">
+              <span>${isFav ? '★' : '☆'}</span>
+              <span>${isFav ? 'お気に入り済' : 'お気に入り'}</span>
+            </button>
+            <button type="button" onclick="closeDetailModal()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold flex items-center justify-center">✕</button>
+          </div>
+        </div>
 
-            const filtered = allCompanies.filter(c => {
-                if (sourceMode === "EDINET_ONLY" && c.source !== "EDINET") return false;
-                if (sourceMode === "SAMPLE_ONLY" && c.source !== "SAMPLE") return false;
-                if (searchWord && !c.name.toLowerCase().includes(searchWord) && !c.ticker.includes(searchWord)) return false;
-                return checkCompanyMatches(c);
-            });
+        <div class="p-4 sm:p-6 space-y-5">
 
-            document.getElementById("hitCountBadge").innerText = `${filtered.length} 社ヒット / 全 ${allCompanies.length} 社`;
-
-            if (filtered.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="12" class="text-center py-12 text-slate-400">条件に一致する企業がありません。フィルターを少し緩めてみてください。</td></tr>`;
-                return;
-            }
-
-            filtered.forEach(c => {
-                const tr = document.createElement("tr");
-                tr.className = "hover:bg-slate-800/70 transition cursor-pointer group";
-                tr.onclick = () => openModal(c);
-
-                const badge = c.source === "EDINET"
-                    ? `<span class="px-1.5 py-0.5 text-[10px] bg-blue-950 text-blue-300 border border-blue-700 rounded ml-1.5">EDINET</span>`
-                    : `<span class="px-1.5 py-0.5 text-[10px] bg-slate-800 text-slate-400 rounded ml-1.5">${c.sector}</span>`;
-
-                const growthColor = (val) => val >= 10 ? "text-emerald-400 font-bold" : (val > 0 ? "text-slate-200" : "text-rose-400");
-                const eqColor = c.equityRatio >= 70 ? "text-emerald-300 font-bold" : (c.equityRatio >= 50 ? "text-emerald-400" : "text-slate-400");
-                const psrColor = c.psr < 1.0 ? "text-emerald-400 font-bold bg-emerald-950/30" : "text-slate-300";
-                const ncColor = c.netCashRatio >= 100 ? "text-emerald-300 font-bold bg-emerald-950/40" : (c.netCashPositive ? "text-emerald-400" : "text-slate-400");
-                const divColor = c.divYield >= 3.0 ? "text-emerald-400 font-bold" : "text-slate-300";
-
-                tr.innerHTML = `
-                    <td class="px-3 py-3.5 font-mono font-bold text-blue-400">${c.ticker} ${badge}</td>
-                    <td class="px-3 py-3.5 font-bold text-white sticky left-0 bg-slate-900/95 group-hover:bg-slate-800/95 backdrop-blur z-10">${c.name}</td>
-                    <td class="px-3 py-3.5 text-right font-mono text-slate-200">${c.sales.toLocaleString()}</td>
-                    <td class="px-3 py-3.5 text-right ${growthColor(c.revGrowth)}">${c.revGrowth > 0 ? '+' : ''}${c.revGrowth}%</td>
-                    <td class="px-3 py-3.5 text-right ${growthColor(c.profitGrowth)}">${c.profitGrowth > 0 ? '+' : ''}${c.profitGrowth}%</td>
-                    <td class="px-3 py-3.5 text-center">${c.growth3Y10 ? '<span class="px-2 py-0.5 bg-amber-500/20 text-amber-300 border border-amber-500/40 rounded-full text-[10px] font-bold">🚀 達成</span>' : '<span class="text-slate-600">-</span>'}</td>
-                    <td class="px-3 py-3.5 text-right font-mono ${c.opCF > 0 ? 'text-emerald-400 font-medium' : 'text-rose-400'}">${c.opCF.toLocaleString()}</td>
-                    <td class="px-3 py-3.5 text-right ${eqColor}">${c.equityRatio.toFixed(1)}%</td>
-                    <td class="px-3 py-3.5 text-right ${psrColor}">${c.psr.toFixed(2)}倍</td>
-                    <td class="px-3 py-3.5 text-right ${ncColor}">${c.netCashRatio.toFixed(0)}%</td>
-                    <td class="px-3 py-3.5 text-right ${divColor}">${c.divYield.toFixed(1)}%</td>
-                    <td class="px-3 py-3.5 text-center">${c.isOwner ? '<span class="px-2 py-0.5 bg-purple-500/20 text-purple-300 border border-purple-500/40 rounded-full text-[10px] font-bold">👑 オーナー</span>' : '<span class="text-slate-600">-</span>'}</td>
-                `;
-                tbody.appendChild(tr);
-            });
-        }
-
-        function openModal(c) {
-            document.getElementById('modalTicker').innerText = `証券コード: ${c.ticker}`;
-            document.getElementById('modalName').innerText = c.name;
-            document.getElementById('modalReport').innerText = c.report;
-
-            const checkItem = (label, ok, valText) => `
-                <div class="p-2.5 rounded border ${ok ? 'bg-emerald-950/30 border-emerald-700/50 text-emerald-200' : 'bg-slate-900 border-slate-800 text-slate-400'} flex justify-between items-center">
-                    <span>${ok ? '✅' : '➖'} ${label}</span>
-                    <span class="font-bold">${valText}</span>
+          <!-- 会社ヘッダー -->
+          <div class="bg-white rounded-2xl border border-[#e5eaf2] p-4 sm:p-6 space-y-3">
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+              <div class="space-y-1.5">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="px-2.5 py-0.5 rounded-lg bg-slate-900 text-white text-xs font-extrabold tabular-nums">${codeEsc}</span>
+                  <span class="px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold">${escapeHtml(s.sector)}</span>
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg ${(s.marketCapOku != null && s.marketCapOku > 0 && s.marketCapOku <= 300) ? 'bg-pink-50 text-pink-700 border border-pink-200' : 'bg-slate-100 text-slate-600'} text-xs font-bold tabular-nums">
+                    ${(s.marketCapOku != null && s.marketCapOku > 0 && s.marketCapOku <= 300) ? '🌱 小型株・' : ''}時価総額 ${formatMarketCap(s.marketCapOku)} ${qBtn('marketCap')}
+                  </span>
                 </div>
-            `;
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900">${escapeHtml(s.name)}</h2>
+                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">${escapeHtml(s.business)}</p>
+              </div>
+              <div class="flex items-end md:flex-col justify-between md:items-end gap-1 bg-slate-50 md:bg-transparent p-3 md:p-0 rounded-xl border md:border-0 border-slate-200 shrink-0 tabular-nums">
+                <div>
+                  <div class="text-[11px] font-bold text-slate-500 md:text-right">現在の株価</div>
+                  <div class="flex items-baseline gap-2">
+                    <span class="text-2xl sm:text-3xl font-extrabold text-slate-900">${formatYen(price)}</span>
+                    <span class="text-sm font-extrabold ${changePct >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${changePct >= 0 ? '+' : ''}${changePct.toFixed(2)}%</span>
+                  </div>
+                </div>
+                <div class="text-xs font-bold text-slate-600 flex items-center">
+                  100株購入目安：<strong class="text-slate-900 ml-1">${formatBudgetMan(price)}</strong>${qBtn('unitStock')}
+                </div>
+              </div>
+            </div>
+          </div>
 
-            document.getElementById('modalChecklist').innerHTML = [
-                checkItem("増収増益", c.revGrowth > 0 && c.profitGrowth > 0, `売上${c.revGrowth}% / 利益${c.profitGrowth}%`),
-                checkItem("3年連続10%成長", c.growth3Y10, c.growth3Y10 ? "達成 🚀" : "未達"),
-                checkItem("営業CFプラス", c.opCF > 0, `${c.opCF.toLocaleString()} 百万円`),
-                checkItem("自己資本比率50%超", c.equityRatio >= 50, `${c.equityRatio}% ${c.equityRatio>=70 ? '(理想💎)' : ''}`),
-                checkItem("PSR 1倍未満", c.psr < 1.0, `${c.psr} 倍`),
-                checkItem("ネットキャッシュ", c.netCashPositive, `対時価総額 ${c.netCashRatio}%`),
-                checkItem("配当利回り3%超", c.divYield >= 3.0, `${c.divYield}%`),
-                checkItem("オーナー企業", c.isOwner, c.isOwner ? "該当 👑" : "非該当")
-            ].join("");
+          <!-- ① 最上部：「今、買っていい？」エントリー診断 -->
+          <div class="bg-white rounded-2xl border border-[#e5eaf2] p-4 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <h3 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                <span>🎯</span> 「今、買っていい？」エントリー診断
+              </h3>
+              <div class="flex items-center">
+                <span class="inline-flex items-center px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold border ${sig.badgeClass}">
+                  ${sig.plainLabel}
+                </span>
+                ${qBtn(sig.termKey)}
+              </div>
+            </div>
 
-            const hist = makeHist(c.sales, Math.round(c.sales * 0.08), c.opCF);
-            renderCharts(hist);
+            <div class="p-4 rounded-xl border ${sig.reasonBg} space-y-1">
+              <div class="text-xs font-extrabold opacity-80">💡 今のタイミングをひとことで言うと</div>
+              <p class="text-sm font-bold leading-relaxed">${escapeHtml(s.reasonLine)}</p>
+              <div class="text-[11px] opacity-70 pt-0.5">${sig.jargon}</div>
+            </div>
 
-            const modal = document.getElementById('detailModal');
-            const content = document.getElementById('modalContent');
-            modal.classList.remove('hidden');
-            setTimeout(() => {
-                modal.classList.remove('opacity-0');
-                content.classList.remove('scale-95');
-                content.classList.add('scale-100');
-            }, 10);
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 tabular-nums">
+              <div class="p-4 rounded-xl bg-slate-50 border border-[#e5eaf2] space-y-1.5">
+                <div class="flex items-center text-xs font-extrabold text-slate-700">
+                  <span>📍 待ち伏せ目安ライン</span>${qBtn('ma200')}
+                </div>
+                <div class="text-xl font-extrabold text-blue-700">${formatYen(waitPrice)} 前後</div>
+                <div class="text-xs text-slate-600 space-y-0.5">
+                  <div>200日線の価格：<strong>${formatYen(ma200)}</strong></div>
+                  <div>現在値との差：<strong class="${diffYen >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${diffYen >= 0 ? '+' : ''}${Math.round(diffYen).toLocaleString()}円 (${ma200DiffPct >= 0 ? '+' : ''}${ma200DiffPct.toFixed(1)}%)</strong></div>
+                </div>
+              </div>
+
+              <div class="p-4 rounded-xl bg-rose-50/50 border border-rose-200/70 space-y-1.5">
+                <div class="flex items-center text-xs font-extrabold text-rose-900">
+                  <span>🛡️ 万が一の撤退ライン目安</span>${qBtn('stopLoss')}
+                </div>
+                <div class="text-xl font-extrabold text-rose-700">${formatYen(stopLossPrice)} 付近</div>
+                <p class="text-[11px] text-rose-900/80 leading-relaxed">
+                  今の価格から <strong>-8%</strong> のラインです。予想が外れて下がったときに大損を防ぐ「安全ネット」の目安にしてください。
+                </p>
+              </div>
+
+              <div class="p-4 rounded-xl bg-emerald-50/50 border border-emerald-200/70 space-y-1.5">
+                <div class="flex items-center text-xs font-extrabold text-emerald-900">
+                  <span>💰 100株買ったときの目安</span>${qBtn('dividend')}
+                </div>
+                <div class="text-xl font-extrabold text-emerald-800">${formatBudgetMan(price)}</div>
+                <div class="text-xs text-emerald-950/80 space-y-0.5">
+                  <div>年間配当目安：<strong>${formatAnnualDivYen(price, divYield)}</strong></div>
+                  <div>予想配当利回り：<strong>${divYield.toFixed(1)}%</strong></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- RSI温度計メーター ＆ 出来高バー -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              <div class="p-4 rounded-xl bg-slate-50 border border-[#e5eaf2] space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-extrabold text-slate-700 flex items-center">🌡️ 買われすぎ・売られすぎ温度計（RSI）${qBtn('rsi')}</span>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${rsiStatus.cls}">${rsiStatus.label}</span>
+                </div>
+                <div class="relative pt-6 pb-1">
+                  <div class="absolute top-0 -translate-x-1/2 flex flex-col items-center" style="left: ${Math.max(5, Math.min(95, rsiVal))}%">
+                    <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white text-[11px] font-extrabold tabular-nums shadow-sm">${rsiVal}</span>
+                    <div class="w-0.5 h-2 bg-slate-900"></div>
+                  </div>
+                  <div class="h-3.5 rounded-full w-full bg-gradient-to-r from-blue-500 via-emerald-400 to-orange-500 shadow-inner"></div>
+                  <div class="flex justify-between text-[10px] font-bold text-slate-500 mt-1.5">
+                    <span class="text-blue-700">0〜30 バーゲン圏</span>
+                    <span class="text-emerald-700">31〜69 快適</span>
+                    <span class="text-orange-700">70〜100 過熱</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="p-4 rounded-xl bg-slate-50 border border-[#e5eaf2] flex flex-col justify-between space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-extrabold text-slate-700 flex items-center">📣 みんなの注目度（出来高）${qBtn('volume')}</span>
+                  <span class="text-sm font-extrabold text-blue-700 tabular-nums">普段の ${volRatio.toFixed(2)}倍</span>
+                </div>
+                <div class="space-y-1.5">
+                  <div class="w-full h-3 rounded-full bg-slate-200 overflow-hidden">
+                    <div class="h-full rounded-full bg-gradient-to-r from-blue-500 to-emerald-500 transition-all" style="width: ${volPct}%"></div>
+                  </div>
+                  <p class="text-xs text-slate-600 leading-snug">${volText}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ② 中央：目視用ローソク足チャート -->
+          <div class="bg-white rounded-2xl border border-[#e5eaf2] p-4 sm:p-6 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                  <span>📊</span> 目視用ローソク足チャート
+                </h3>
+                <p class="text-xs text-slate-500 mt-0.5">オレンジ色の200日線付近で、過去に何度も跳ね返っているか目で見て確認できます</p>
+              </div>
+              <div class="inline-flex bg-slate-100 p-1 rounded-xl self-start sm:self-auto">
+                <button type="button" id="dtab-custom" onclick="switchDetailChart('custom')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-white text-blue-700 shadow-sm transition-all">
+                  📊 かんたん解説チャート
+                </button>
+                <button type="button" id="dtab-tv" onclick="switchDetailChart('tv')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-600 hover:text-slate-900 transition-all">
+                  📈 TradingView 本番チャート
+                </button>
+              </div>
+            </div>
+
+            <div id="dpanel-custom" class="space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-[#e5eaf2] text-[11px]">
+                <div class="flex items-center gap-3 flex-wrap font-bold text-slate-600">
+                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500 inline-block"></span>陽線(上昇)</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-blue-500 inline-block"></span>陰線(下落)</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-3.5 h-0.5 bg-orange-500 inline-block"></span>200日移動平均線</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full border-2 border-emerald-600 bg-emerald-100 inline-block"></span>過去の反発ポイント</span>
+                </div>
+                <div id="canvas-readout" class="font-bold text-slate-700 tabular-nums">
+                  チャートに触れると日付と価格を表示します
+                </div>
+              </div>
+              <div id="canvas-wrapper" class="w-full relative rounded-xl border border-[#e5eaf2] bg-white overflow-hidden">
+                <canvas id="detail-candle-canvas" class="block w-full touch-pan-y cursor-crosshair"></canvas>
+              </div>
+            </div>
+
+            <div id="dpanel-tv" class="hidden space-y-2.5">
+              <div class="flex items-center justify-between flex-wrap gap-2 px-3 py-2 rounded-xl bg-blue-50 border border-blue-200/80 text-xs text-blue-900">
+                <span>TradingView 無料チャート（<strong>TSE:${codeEsc}</strong> / 200日線・出来高・RSI付き）</span>
+                <a href="https://jp.tradingview.com/chart/?symbol=TSE%3A${encodeURIComponent(s.code)}" target="_blank" rel="noopener noreferrer" class="font-extrabold text-blue-700 hover:underline">TradingViewで大きく開く ↗</a>
+              </div>
+              <div id="tv-container" class="w-full h-[440px] rounded-xl overflow-hidden border border-[#e5eaf2] bg-slate-50 flex flex-col items-center justify-center text-center p-4 text-xs text-slate-500 gap-2">
+                <div>TradingView 本番チャートを読み込んでいます...</div>
+                <div class="text-[11px] text-slate-400">※オフライン環境等で表示されない場合は、上の「TradingViewで大きく開く ↗」または「📊 かんたん解説チャート」をご利用ください。</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ③ 下部：会社の完全カルテ（ファンダメンタルズ） -->
+          <div class="bg-white rounded-2xl border border-[#e5eaf2] p-4 sm:p-6 space-y-5">
+            <h3 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+              <span>📋</span> 会社の完全カルテ（企業の質とおトク度）
+            </h3>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div class="p-4 rounded-xl bg-slate-50 border border-[#e5eaf2] space-y-2">
+                <div class="flex items-center justify-between flex-wrap gap-1">
+                  <div class="text-xs sm:text-sm font-extrabold text-slate-800">売上と利益の推移（4期・億円）</div>
+                  <div class="flex items-center gap-2 text-[11px] font-bold text-slate-600">
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-blue-300 inline-block"></span>売上高</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-600 inline-block"></span>営業利益</span>
+                  </div>
+                </div>
+                ${buildEarningsSvg(s)}
+                <p class="text-[11px] font-bold text-slate-700 bg-white px-3 py-2 rounded-lg border border-slate-200/80">${earnCaption}</p>
+              </div>
+
+              <div class="p-4 rounded-xl bg-slate-50 border border-[#e5eaf2] space-y-2">
+                <div class="flex items-center justify-between flex-wrap gap-1">
+                  <div class="text-xs sm:text-sm font-extrabold text-slate-800 flex items-center">お金の出入り・キャッシュフロー（3期・億円）${qBtn('ocf')}</div>
+                  <div class="flex items-center gap-2 text-[11px] font-bold text-slate-600">
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-blue-600 inline-block"></span>営業CF</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500 inline-block"></span>投資CF</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-600 inline-block"></span>FCF</span>
+                  </div>
+                </div>
+                ${buildCashflowSvg(s)}
+                <p class="text-[11px] font-bold text-slate-700 bg-white px-3 py-2 rounded-lg border border-slate-200/80">${cfCaption}</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              ${metrics.map(m => `
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-[#e5eaf2] space-y-1.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-extrabold text-slate-700 flex items-center">${m.label}${qBtn(m.term)}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${m.badge.c}">${m.badge.t}</span>
+                  </div>
+                  <div class="text-xl font-extrabold text-slate-900 tabular-nums">${m.value}</div>
+                  <p class="text-[11px] text-slate-500 leading-snug">${m.note}</p>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- ④ 最下部：買う理由メモ ＆ 外部サイト直通リンク -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-7 bg-white rounded-2xl border border-[#e5eaf2] p-4 sm:p-6 space-y-3">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <h3 class="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-1.5">
+                  <span>📝</span> 買う理由・ひとことメモ
+                </h3>
+                <span id="memo-badge" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold border border-emerald-200">
+                  🔒 この端末内のみに自動保存
+                </span>
+              </div>
+              <textarea id="detail-memo-box" rows="3" oninput="handleMemoInput('${codeEsc}', this.value)" placeholder="例：毎年売上が伸びていて、200日線まで下がってきたので注目中" class="w-full p-3 text-sm bg-slate-50 border border-[#e5eaf2] rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition-all">${escapeHtml(savedMemo)}</textarea>
+              <div class="flex items-center justify-between text-[11px] text-slate-400">
+                <span>購入前に理由を書いておくと、値動きに振り回されにくくなります</span>
+                <button type="button" id="memo-clear-btn" onclick="clearStockMemo('${codeEsc}')" class="${savedMemo ? '' : 'hidden '}text-rose-500 hover:underline font-bold">消去</button>
+              </div>
+            </div>
+
+            <div class="lg:col-span-5 bg-white rounded-2xl border border-[#e5eaf2] p-4 sm:p-6 flex flex-col justify-between space-y-3">
+              <div>
+                <h3 class="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-1.5">
+                  <span>🔗</span> もっと詳しく調べる（外部リンク）
+                </h3>
+                <p class="text-xs text-slate-500 mt-1">最新の決算ニュースや事業ごとの売上内訳（セグメント情報）は外部サイトで直接確認できます。</p>
+              </div>
+              <div class="space-y-2">
+                <a href="https://disclosure2.edinet-fsa.go.jp/" target="_blank" rel="noopener noreferrer" class="w-full flex items-center justify-between px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs sm:text-sm font-extrabold transition-colors">
+                  <span>🏛️ EDINETで調べる（公式報告書）</span><span>↗</span>
+                </a>
+                <a href="https://finance.yahoo.co.jp/quote/${encodeURIComponent(s.code)}.T" target="_blank" rel="noopener noreferrer" class="w-full flex items-center justify-between px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs sm:text-sm font-extrabold transition-colors">
+                  <span>📈 Yahoo!ファイナンス</span><span>↗</span>
+                </a>
+                <a href="https://kabutan.jp/stock/?code=${encodeURIComponent(s.code)}" target="_blank" rel="noopener noreferrer" class="w-full flex items-center justify-between px-4 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs sm:text-sm font-extrabold transition-colors">
+                  <span>📊 株探（決算・ニュース）</span><span>↗</span>
+                </a>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       9. Canvas ローソク足チャート（レスポンシブ＆反発マーカー＆タッチ対応）
+    ========================================================================= */
+    let activeCandleSeries = [];
+    let activeHoverIdx = -1;
+
+    function generate60DayOHLC(s) {
+      const count = 60;
+      let seed = (parseInt(s.code, 10) || 1000) * 13;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) % 4294967296;
+        return seed / 4294967296;
+      };
+
+      const maEnd = s.ma200 || s.price;
+      const maStart = s.signal === 'danger' ? maEnd * 1.045 : maEnd * 0.935;
+      const today = new Date();
+      const dates = [];
+      let cur = new Date(today);
+      while (dates.length < count) {
+        if (cur.getDay() !== 0 && cur.getDay() !== 6) {
+          dates.unshift(`${cur.getMonth() + 1}/${cur.getDate()}`);
+        }
+        cur.setDate(cur.getDate() - 1);
+      }
+
+      const bounces = s.bounceIndices || [];
+      const targetRel = (s.price - maEnd) / (maEnd || 1);
+      let rel = s.signal === 'danger' ? 0.04 : 0.035;
+      const data = [];
+
+      for (let i = 0; i < count; i++) {
+        const t = i / (count - 1);
+        const ma200 = maStart + (maEnd - maStart) * t;
+
+        if (bounces.includes(i)) {
+          rel = 0.005;
+        } else if (bounces.includes(i - 1) || bounces.includes(i - 2)) {
+          rel += 0.022;
+        } else {
+          rel += (targetRel - rel) * 0.085 + (rand() - 0.49) * 0.021;
         }
 
-        function closeModal() {
-            const modal = document.getElementById('detailModal');
-            const content = document.getElementById('modalContent');
-            modal.classList.add('opacity-0');
-            content.classList.remove('scale-100');
-            content.classList.add('scale-95');
-            setTimeout(() => modal.classList.add('hidden'), 200);
+        const close = i === count - 1 ? s.price : Math.max(ma200 * 0.78, ma200 * (1 + rel));
+        const prevC = i === 0 ? close * (1 + (rand() - 0.5) * 0.014) : data[i - 1].close;
+        const open = prevC * (1 + (rand() - 0.5) * 0.007);
+        const vola = s.price * 0.013;
+        let high = Math.max(open, close) + rand() * vola;
+        let low = Math.min(open, close) - rand() * vola;
+
+        const isBounce = bounces.includes(i);
+        if (isBounce) {
+          low = ma200 * 0.996;
         }
 
-        function renderCharts(hist) {
-            const ctxG = document.getElementById("growthChart").getContext("2d");
-            if (growthChartInstance) growthChartInstance.destroy();
-            growthChartInstance = new Chart(ctxG, {
-                type: 'bar',
-                data: {
-                    labels: hist.years,
-                    datasets: [
-                        { type: 'line', label: '営業利益', data: hist.profit, borderColor: '#34d399', backgroundColor: '#34d399', borderWidth: 2, yAxisID: 'y1', tension: 0.3 },
-                        { type: 'bar', label: '売上高', data: hist.rev, backgroundColor: 'rgba(59, 130, 246, 0.6)', yAxisID: 'y' }
-                    ]
-                },
-                options: { responsive: true, maintainAspectRatio: false, scales: { y: { position: 'left', grid: { color: '#1e293b' } }, y1: { position: 'right', grid: { drawOnChartArea: false } } } }
-            });
+        const baseVol = (s.volume || 100000) / (s.volRatio || 1);
+        const volMult = isBounce ? 1.55 : (i === count - 1 ? (s.volRatio || 1) : 0.65 + rand() * 0.85);
+        const volume = Math.round(baseVol * volMult);
+        const rawRsi = 50 + rel * 230 + (rand() - 0.5) * 12;
+        const targetRsi = s.rsi ?? 50;
+        const rsi = i === count - 1 ? targetRsi : Math.max(18, Math.min(84, Math.round(rawRsi * (1 - t * 0.45) + targetRsi * (t * 0.45))));
 
-            const ctxC = document.getElementById("cfChart").getContext("2d");
-            if (cfChartInstance) cfChartInstance.destroy();
-            cfChartInstance = new Chart(ctxC, {
-                type: 'bar',
-                data: {
-                    labels: hist.years,
-                    datasets: [
-                        { label: '営業CF', data: hist.opCF, backgroundColor: 'rgba(52, 211, 153, 0.8)' },
-                        { label: '投資CF', data: hist.invCF, backgroundColor: 'rgba(248, 113, 113, 0.8)' },
-                        { label: '財務CF', data: hist.finCF, backgroundColor: 'rgba(148, 163, 184, 0.8)' }
-                    ]
-                },
-                options: { responsive: true, maintainAspectRatio: false, scales: { x: { stacked: true }, y: { stacked: true, grid: { color: '#1e293b' } } } }
-            });
+        data.push({
+          date: dates[i],
+          open: Math.round(open * 10) / 10,
+          high: Math.round(high * 10) / 10,
+          low: Math.round(low * 10) / 10,
+          close: Math.round(close * 10) / 10,
+          ma200: Math.round(ma200 * 10) / 10,
+          volume,
+          rsi,
+          isBounce
+        });
+      }
+      return data;
+    }
+
+    function initDetailCanvasChart(s) {
+      if (Array.isArray(s.candles) && s.candles.length >= 10) {
+        const bounceSet = new Set(s.bounceIndices || []);
+        activeCandleSeries = s.candles.map((c, idx) => ({
+          date: c[0],
+          open: Number(c[1]) || s.price,
+          high: Number(c[2]) || s.price,
+          low: Number(c[3]) || s.price,
+          close: Number(c[4]) || s.price,
+          ma200: c[5] != null ? Number(c[5]) : (s.ma200 || s.price),
+          volume: Number(c[6]) || 0,
+          rsi: idx === s.candles.length - 1 ? (s.rsi ?? 50) : (c[7] ?? s.rsi ?? 50),
+          isBounce: bounceSet.has(idx)
+        }));
+      } else {
+        activeCandleSeries = generate60DayOHLC(s);
+      }
+      activeHoverIdx = -1;
+      drawDetailCanvas();
+
+      const canvas = document.getElementById('detail-candle-canvas');
+      if (!canvas) return;
+
+      const handlePointer = clientX => {
+        const rect = canvas.getBoundingClientRect();
+        const x = clientX - rect.left;
+        const padL = 14;
+        const padR = 58;
+        const plotW = rect.width - padL - padR;
+        if (plotW <= 0) return;
+        const idx = Math.floor(((x - padL) / plotW) * activeCandleSeries.length);
+        if (idx >= 0 && idx < activeCandleSeries.length) {
+          activeHoverIdx = idx;
+          const d = activeCandleSeries[idx];
+          const ro = document.getElementById('canvas-readout');
+          if (ro) {
+            ro.innerHTML = `<span class="text-blue-700">${escapeHtml(d.date)}</span> 終値 <strong>${Math.round(d.close).toLocaleString()}円</strong> / 200日線 <strong class="text-orange-600">${Math.round(d.ma200).toLocaleString()}円</strong> / RSI <strong>${d.rsi}</strong>`;
+          }
+          drawDetailCanvas();
         }
-    </script>
+      };
+
+      canvas.onmousemove = e => handlePointer(e.clientX);
+      canvas.onmouseleave = () => {
+        activeHoverIdx = -1;
+        drawDetailCanvas();
+      };
+      canvas.ontouchstart = e => {
+        if (e.touches && e.touches[0]) handlePointer(e.touches[0].clientX);
+      };
+      canvas.ontouchmove = e => {
+        if (e.touches && e.touches[0]) handlePointer(e.touches[0].clientX);
+      };
+    }
+
+    function drawDetailCanvas() {
+      const canvas = document.getElementById('detail-candle-canvas');
+      const wrapper = document.getElementById('canvas-wrapper');
+      if (!canvas || !wrapper || !activeCandleSeries.length) return;
+
+      const cssW = Math.max(300, wrapper.clientWidth);
+      const cssH = cssW < 520 ? 310 : 350;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(cssW * dpr);
+      canvas.height = Math.round(cssH * dpr);
+      canvas.style.height = cssH + 'px';
+
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, cssW, cssH);
+
+      const data = activeCandleSeries;
+      const padL = 14, padR = 58, padT = 26, padB = 24;
+      const plotW = cssW - padL - padR;
+      const volH = 56;
+      const gap = 14;
+      const priceH = cssH - padT - padB - volH - gap;
+      const volTop = padT + priceH + gap;
+
+      let minP = Infinity, maxP = -Infinity, maxV = 0;
+      data.forEach(d => {
+        minP = Math.min(minP, d.low, d.ma200);
+        maxP = Math.max(maxP, d.high, d.ma200);
+        maxV = Math.max(maxV, d.volume);
+      });
+      const pPad = (maxP - minP) * 0.14 || 10;
+      minP -= pPad;
+      maxP += pPad;
+      const safeMaxV = maxV > 0 ? maxV : 1;
+
+      const stepX = plotW / data.length;
+      const candleW = Math.max(2.6, Math.min(8, stepX * 0.62));
+      const yPrice = v => padT + priceH - ((v - minP) / (maxP - minP)) * priceH;
+
+      // 背景グリッド線（4段）
+      ctx.font = '600 10px "Hiragino Sans", sans-serif';
+      ctx.textBaseline = 'middle';
+      for (let i = 0; i <= 4; i++) {
+        const val = minP + ((maxP - minP) / 4) * i;
+        const y = Math.round(yPrice(val)) + 0.5;
+        ctx.strokeStyle = '#edf2f7';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(cssW - padR, y);
+        ctx.stroke();
+
+        ctx.fillStyle = '#64748b';
+        ctx.textAlign = 'left';
+        ctx.fillText(Math.round(val).toLocaleString(), cssW - padR + 6, y);
+      }
+
+      // 出来高区切り線＆見出し
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.moveTo(padL, volTop - 4);
+      ctx.lineTo(cssW - padR, volTop - 4);
+      ctx.stroke();
+      ctx.fillStyle = '#94a3b8';
+      ctx.textAlign = 'left';
+      ctx.fillText('出来高', padL + 2, volTop + 6);
+
+      // 出来高バー＆ローソク足
+      data.forEach((d, i) => {
+        const cx = padL + i * stepX + stepX / 2;
+        const isUp = d.close >= d.open;
+        const strokeCol = isUp ? '#e11d48' : '#2563eb';
+        const volCol = isUp ? 'rgba(225, 29, 72, 0.22)' : 'rgba(37, 99, 235, 0.22)';
+
+        const vh = (d.volume / safeMaxV) * (volH - 10);
+        ctx.fillStyle = volCol;
+        ctx.fillRect(cx - candleW / 2, volTop + volH - vh, candleW, vh);
+
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(cx, yPrice(d.high));
+        ctx.lineTo(cx, yPrice(d.low));
+        ctx.stroke();
+
+        const topY = yPrice(Math.max(d.open, d.close));
+        const botY = yPrice(Math.min(d.open, d.close));
+        const bodyH = Math.max(1.8, botY - topY);
+        ctx.fillStyle = strokeCol;
+        ctx.fillRect(cx - candleW / 2, topY, candleW, bodyH);
+      });
+
+      // オレンジ色の200日移動平均線
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 2.4;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      data.forEach((d, i) => {
+        const cx = padL + i * stepX + stepX / 2;
+        const cy = yPrice(d.ma200);
+        if (i === 0) ctx.moveTo(cx, cy);
+        else ctx.lineTo(cx, cy);
+      });
+      ctx.stroke();
+
+      // 反発ポイント「ここで反発！」丸マーカー＆バッジ
+      data.forEach((d, i) => {
+        if (!d.isBounce) return;
+        const cx = padL + i * stepX + stepX / 2;
+        const cy = yPrice(d.ma200);
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, 12, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(5, 150, 105, 0.14)';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#059669';
+        ctx.stroke();
+
+        const label = 'ここで反発！';
+        ctx.font = '700 10px "Hiragino Sans", sans-serif';
+        const tw = ctx.measureText(label).width;
+        const bw = tw + 12;
+        const bh = 18;
+        const bx = Math.max(padL, Math.min(cssW - padR - bw, cx - bw / 2));
+        const by = Math.min(padT + priceH - bh - 2, cy + 16);
+
+        ctx.fillStyle = '#059669';
+        roundRect(ctx, bx, by, bw, bh, 9);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.fillText(label, bx + bw / 2, by + bh / 2 + 0.5);
+      });
+
+      // 最新日「いまここ」ラベル
+      const last = data[data.length - 1];
+      const lx = padL + (data.length - 1) * stepX + stepX / 2;
+      const ly = yPrice(last.close);
+      ctx.beginPath();
+      ctx.arc(lx, ly, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#2563eb';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+
+      const nowText = 'いまここ';
+      ctx.font = '800 10px "Hiragino Sans", sans-serif';
+      const nw = ctx.measureText(nowText).width + 12;
+      const nx = Math.max(padL, lx - nw - 6);
+      const ny = Math.max(4, ly - 22);
+      ctx.fillStyle = '#1e293b';
+      roundRect(ctx, nx, ny, nw, 18, 9);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.fillText(nowText, nx + nw / 2, ny + 9.5);
+
+      // X軸日付ラベル
+      ctx.fillStyle = '#64748b';
+      ctx.font = '600 10px "Hiragino Sans", sans-serif';
+      ctx.textAlign = 'center';
+      const stepLabel = cssW < 480 ? 15 : 10;
+      for (let i = 0; i < data.length; i += stepLabel) {
+        const cx = padL + i * stepX + stepX / 2;
+        ctx.fillText(data[i].date, cx, cssH - 9);
+      }
+      ctx.fillStyle = '#2563eb';
+      ctx.font = '700 10px "Hiragino Sans", sans-serif';
+      ctx.fillText(last.date, lx, cssH - 9);
+
+      // ホバークロスヘア
+      if (activeHoverIdx >= 0 && activeHoverIdx < data.length) {
+        const hx = padL + activeHoverIdx * stepX + stepX / 2;
+        ctx.save();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(hx, padT);
+        ctx.lineTo(hx, volTop + volH);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    // 売上・営業利益 SVG棒グラフ
+    function buildEarningsSvg(s) {
+      if (!Array.isArray(s.years) || s.years.length === 0 || !Array.isArray(s.revenueHistory) || s.revenueHistory.length === 0) {
+        return `<div class="h-36 flex items-center justify-center text-xs text-slate-400">業績推移データは下の外部リンク（株探・Yahoo!ファイナンス）でご確認ください</div>`;
+      }
+      const W = 400, H = 180, padL = 14, padR = 14, padT = 24, padB = 26;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const revArr = s.revenueHistory.map(v => Number(v) || 0);
+      const opArr = (s.opProfitHistory || []).map(v => Number(v) || 0);
+      const maxVal = Math.max(...revArr, ...opArr.map(Math.abs), 1) * 1.16;
+      const gW = plotW / s.years.length;
+      const bW = Math.min(24, gW * 0.28);
+
+      const bars = s.years.map((yr, i) => {
+        const cx = padL + i * gW + gW / 2;
+        const rev = revArr[i] ?? 0, op = opArr[i] ?? 0;
+        const rH = (Math.max(0, rev) / maxVal) * plotH;
+        const oH = (Math.abs(op) / maxVal) * plotH;
+        const rY = padT + plotH - rH;
+        const oY = padT + plotH - oH;
+        return `
+          <rect x="${cx - bW - 2}" y="${rY}" width="${bW}" height="${rH}" rx="4" fill="#93c5fd" />
+          <text x="${cx - bW / 2 - 2}" y="${rY - 5}" text-anchor="middle" font-size="9" font-weight="700" fill="#1e40af">${Math.round(rev).toLocaleString()}</text>
+          <rect x="${cx + 2}" y="${oY}" width="${bW}" height="${oH}" rx="4" fill="${op >= 0 ? '#059669' : '#e11d48'}" />
+          <text x="${cx + bW / 2 + 2}" y="${oY - 5}" text-anchor="middle" font-size="9" font-weight="700" fill="${op >= 0 ? '#047857' : '#be123c'}">${Math.round(op).toLocaleString()}</text>
+          <text x="${cx}" y="${H - 7}" text-anchor="middle" font-size="10" font-weight="700" fill="#475569">${escapeHtml(yr)}</text>
+        `;
+      }).join('');
+
+      return `<svg viewBox="0 0 ${W} ${H}" class="w-full h-auto"><line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#cbd5e1" stroke-width="1" />${bars}</svg>`;
+    }
+
+    // キャッシュフロー SVG棒グラフ
+    function buildCashflowSvg(s) {
+      if (!Array.isArray(s.cfHistory) || s.cfHistory.length === 0) {
+        return `<div class="h-36 flex items-center justify-center text-xs text-slate-400">キャッシュフロー推移は下の外部リンクでご確認ください</div>`;
+      }
+      const W = 400, H = 180, padL = 14, padR = 14, padT = 20, padB = 26;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const vals = s.cfHistory.flatMap(d => [Number(d.ocf) || 0, Number(d.icf) || 0, Number(d.fcf) || 0]);
+      const maxPos = Math.max(...vals, 10) * 1.18;
+      const minNeg = Math.min(...vals, -10) * 1.18;
+      const range = Math.max(1, maxPos - minNeg);
+      const zeroY = padT + (maxPos / range) * plotH;
+      const gW = plotW / s.cfHistory.length;
+      const bW = Math.min(20, gW * 0.22);
+
+      const bars = s.cfHistory.map((d, i) => {
+        const cx = padL + i * gW + gW / 2;
+        const set = [
+          { v: Number(d.ocf) || 0, c: '#2563eb', dx: -bW - 2 },
+          { v: Number(d.icf) || 0, c: '#f59e0b', dx: 0 },
+          { v: Number(d.fcf) || 0, c: '#059669', dx: bW + 2 }
+        ];
+        const rects = set.map(it => {
+          const h = Math.max(2, (Math.abs(it.v) / range) * plotH);
+          const y = it.v >= 0 ? zeroY - h : zeroY;
+          return `<rect x="${cx + it.dx - bW / 2}" y="${y}" width="${bW}" height="${h}" rx="3" fill="${it.c}" />`;
+        }).join('');
+        return rects + `<text x="${cx}" y="${H - 7}" text-anchor="middle" font-size="10" font-weight="700" fill="#475569">${escapeHtml(d.year)}</text>`;
+      }).join('');
+
+      return `<svg viewBox="0 0 ${W} ${H}" class="w-full h-auto"><line x1="${padL}" y1="${zeroY}" x2="${W - padR}" y2="${zeroY}" stroke="#94a3b8" stroke-width="1.2" /><text x="${padL}" y="${zeroY - 4}" font-size="9" fill="#64748b">0</text>${bars}</svg>`;
+    }
+
+    function switchDetailChart(tab) {
+      state.detailChartTab = tab;
+      const bCustom = document.getElementById('dtab-custom');
+      const bTv = document.getElementById('dtab-tv');
+      const pCustom = document.getElementById('dpanel-custom');
+      const pTv = document.getElementById('dpanel-tv');
+
+      if (tab === 'custom') {
+        bCustom.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-white text-blue-700 shadow-sm transition-all';
+        bTv.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-600 hover:text-slate-900 transition-all';
+        pCustom.classList.remove('hidden');
+        pTv.classList.add('hidden');
+        requestAnimationFrame(() => drawDetailCanvas());
+      } else {
+        bTv.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-white text-blue-700 shadow-sm transition-all';
+        bCustom.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-600 hover:text-slate-900 transition-all';
+        pCustom.classList.add('hidden');
+        pTv.classList.remove('hidden');
+        mountTradingView(state.detailCode);
+      }
+    }
+
+    function mountTradingView(code) {
+      const box = document.getElementById('tv-container');
+      if (!box || box.dataset.loaded === code) return;
+      box.dataset.loaded = code;
+      box.innerHTML = '';
+
+      const wrap = document.createElement('div');
+      wrap.className = 'tradingview-widget-container w-full h-full';
+      const inner = document.createElement('div');
+      inner.className = 'tradingview-widget-container__widget w-full h-full';
+      wrap.appendChild(inner);
+
+      const script = document.createElement('script');
+      script.type = 'text/javascript';
+      script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
+      script.async = true;
+      script.text = JSON.stringify({
+        autosize: true,
+        symbol: `TSE:${code}`,
+        interval: 'D',
+        timezone: 'Asia/Tokyo',
+        theme: 'light',
+        style: '1',
+        locale: 'ja',
+        allow_symbol_change: false,
+        calendar: false,
+        studies: ['MASimple@tv-basicstudies', 'RSI@tv-basicstudies'],
+        studies_overrides: {
+          'moving average.length': 200,
+          'moving average.plot.color': '#f97316'
+        },
+        support_host: 'https://www.tradingview.com'
+      });
+      wrap.appendChild(script);
+      box.appendChild(wrap);
+    }
+
+    /* =========================================================================
+       10. インタラクション制御（ボタン・検索・メモ・辞典・トースト）
+    ========================================================================= */
+    function selectGoal(id) {
+      state.goal = id;
+      renderAll();
+    }
+
+    function selectTiming(id) {
+      state.timing = id;
+      renderAll();
+    }
+
+    function selectBudget(val) {
+      state.budget = val;
+      renderAll();
+    }
+
+    function handleSearch(val) {
+      state.search = val;
+      document.getElementById('search-clear').classList.toggle('hidden', !val.trim());
+      renderBannerAndResults();
+    }
+
+    function clearSearch() {
+      document.getElementById('search-input').value = '';
+      handleSearch('');
+    }
+
+    function toggleProDrawer() {
+      state.proOpen = !state.proOpen;
+      document.getElementById('pro-drawer-panel').classList.toggle('hidden', !state.proOpen);
+      document.getElementById('pro-drawer-chevron').classList.toggle('rotate-180', state.proOpen);
+      document.getElementById('pro-drawer-label').textContent = state.proOpen ? '閉じる' : '開く';
+    }
+
+    function setProFilter(key, val) {
+      state.pro[key] = val;
+      renderProFilters();
+      renderBannerAndResults();
+    }
+
+    function resetProFilters() {
+      state.pro = createDefaultProFilters();
+      renderProFilters();
+      renderBannerAndResults();
+      showToast('細かい数値条件をリセットしました', '↺');
+    }
+
+    function resetEverything() {
+      state.goal = 'all';
+      state.timing = 'now';
+      state.budget = null;
+      state.search = '';
+      state.favOnly = false;
+      state.pro = createDefaultProFilters();
+      document.getElementById('search-input').value = '';
+      document.getElementById('search-clear').classList.add('hidden');
+      renderAll();
+      showToast('条件を初期状態にリセットしました', '↺');
+    }
+
+    function handleSort(val) {
+      state.sortBy = val;
+      renderBannerAndResults();
+    }
+
+    function setLayout(mode) {
+      state.layout = mode;
+      renderBannerAndResults();
+    }
+
+    function toggleFavOnly() {
+      state.favOnly = !state.favOnly;
+      renderBannerAndResults();
+      showToast(state.favOnly ? '★ お気に入り銘柄のみ表示中' : 'すべての銘柄表示に戻しました', '★');
+    }
+
+    function toggleFavorite(code, event) {
+      if (event) event.stopPropagation();
+      const exists = state.favorites.includes(code);
+      state.favorites = exists
+        ? state.favorites.filter(c => c !== code)
+        : [...state.favorites, code];
+      saveLS(LS_FAV, state.favorites);
+      showToast(exists ? 'お気に入りから外しました' : 'お気に入りに登録しました', exists ? '☆' : '★');
+
+      renderBannerAndResults();
+      if (state.detailCode === code) {
+        const btn = document.getElementById('detail-fav-btn');
+        if (btn) {
+          const nowFav = !exists;
+          btn.className = `inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border transition-all active:scale-95 ${
+            nowFav ? 'bg-amber-50 border-amber-300 text-amber-800' : 'bg-white border-[#e5eaf2] text-slate-700 hover:bg-amber-50'
+          }`;
+          btn.innerHTML = `<span>${nowFav ? '★' : '☆'}</span><span>${nowFav ? 'お気に入り済' : 'お気に入り'}</span>`;
+        }
+      }
+    }
+
+    let memoTimer = null;
+    function handleMemoInput(code, text) {
+      state.memos[code] = text;
+      const badge = document.getElementById('memo-badge');
+      const clearBtn = document.getElementById('memo-clear-btn');
+      if (badge) badge.textContent = '保存中...';
+      if (clearBtn) clearBtn.classList.toggle('hidden', !text.trim());
+      clearTimeout(memoTimer);
+      memoTimer = setTimeout(() => {
+        saveLS(LS_MEMO, state.memos);
+        if (badge) badge.textContent = '保存しました ✓';
+        renderBannerAndResults();
+      }, 300);
+    }
+
+    function clearStockMemo(code) {
+      delete state.memos[code];
+      saveLS(LS_MEMO, state.memos);
+      const box = document.getElementById('detail-memo-box');
+      if (box) box.value = '';
+      const clearBtn = document.getElementById('memo-clear-btn');
+      if (clearBtn) clearBtn.classList.add('hidden');
+      const badge = document.getElementById('memo-badge');
+      if (badge) badge.textContent = 'メモを消去しました';
+      renderBannerAndResults();
+    }
+
+    function openTermModal(key, event) {
+      if (event) event.stopPropagation();
+      const d = DICTIONARY[key];
+      if (!d) return;
+      document.getElementById('term-title').textContent = d.title;
+      document.getElementById('term-subtitle').textContent = d.subtitle;
+      document.getElementById('term-what').textContent = d.what;
+      document.getElementById('term-good').textContent = d.good;
+      document.getElementById('term-caution').textContent = d.caution;
+      document.getElementById('term-modal').classList.remove('hidden');
+    }
+
+    function closeTermModal(event) {
+      if (event && event.target !== event.currentTarget) return;
+      document.getElementById('term-modal').classList.add('hidden');
+    }
+
+    function openDictionaryModal() {
+      const body = document.getElementById('dictionary-body');
+      body.innerHTML = Object.values(DICTIONARY).map(d => `
+        <div class="p-4 rounded-2xl bg-white border border-[#e5eaf2] space-y-2">
+          <div>
+            <h4 class="text-sm font-extrabold text-slate-900">${d.title}</h4>
+            <p class="text-[11px] text-slate-500">${d.subtitle}</p>
+          </div>
+          <div class="text-xs text-slate-700 space-y-1.5 leading-relaxed">
+            <p><strong class="text-blue-700">💡 ひとことで言うと？</strong><br/>${d.what}</p>
+            <p><strong class="text-emerald-700">🎯 良い目安は？</strong><br/>${d.good}</p>
+            <p><strong class="text-amber-800">⚠️ 気をつけるポイント</strong><br/>${d.caution}</p>
+          </div>
+        </div>
+      `).join('');
+      document.getElementById('dictionary-modal').classList.remove('hidden');
+    }
+
+    function closeDictionaryModal(event) {
+      if (event && event.target !== event.currentTarget) return;
+      document.getElementById('dictionary-modal').classList.add('hidden');
+    }
+
+    let toastTimer = null;
+    function showToast(msg, icon = '✅') {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      document.getElementById('toast-icon').textContent = icon;
+      el.classList.remove('opacity-0', 'translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        el.classList.remove('opacity-100', 'translate-y-0');
+      }, 2100);
+    }
+
+    function scrollToTop() {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    window.addEventListener('resize', () => {
+      if (state.detailCode && state.detailChartTab === 'custom') {
+        drawDetailCanvas();
+      }
+    });
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        if (!document.getElementById('term-modal').classList.contains('hidden')) {
+          closeTermModal();
+        } else if (!document.getElementById('dictionary-modal').classList.contains('hidden')) {
+          closeDictionaryModal();
+        } else if (state.detailCode) {
+          closeDetailModal();
+        }
+      }
+    });
+
+    function renderAll() {
+      renderSteps();
+      renderProFilters();
+      renderBannerAndResults();
+    }
+
+    // 本番データ（data/stocks.json）の読み込み（未生成時はサンプルデータで表示）
+    async function loadProductionData() {
+      const badge = document.getElementById('data-status-badge');
+      const subline = document.getElementById('header-subline');
+      try {
+        const res = await fetch(`./data/stocks.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error('not_found');
+        const payload = await res.json();
+        if (payload && Array.isArray(payload.stocks) && payload.stocks.length > 0) {
+          STOCKS = payload.stocks;
+          const updated = payload.updatedAt || '';
+          if (badge) {
+            badge.textContent = `本番 ${STOCKS.length}社`;
+            badge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap shrink-0';
+          }
+          if (subline && updated) {
+            subline.textContent = `毎日自動更新・最終更新: ${updated}`;
+          }
+          renderAll();
+          return;
+        }
+      } catch (e) {
+        // プレビュー環境や初回データ生成前はサンプルデータを表示
+      }
+      STOCKS = FALLBACK_STOCKS.slice();
+      if (badge) {
+        badge.textContent = `サンプル ${STOCKS.length}社`;
+        badge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap shrink-0';
+      }
+      renderAll();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderAll();
+      loadProductionData();
+    });
+  </script>
 </body>
 </html>

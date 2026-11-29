@@ -16,4 +16,4 @@ downloads/
 
 .DS_Store
 pycache/
-*.pyc
+*.pyc.venv/
