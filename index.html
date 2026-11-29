@@ -2184,8 +2184,8 @@
                 <button type="button" id="dtab-custom" onclick="switchDetailChart('custom')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-white text-blue-700 shadow-sm transition-all">
                   📊 かんたん解説チャート
                 </button>
-                <button type="button" id="dtab-tv" onclick="switchDetailChart('tv')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-600 hover:text-slate-900 transition-all">
-                  📈 TradingView 本番チャート
+                <button type="button" id="dtab-pro" onclick="switchDetailChart('pro')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-600 hover:text-slate-900 transition-all">
+                  📈 本格テクニカル（RSI・25日線）
                 </button>
               </div>
             </div>
@@ -2207,14 +2207,32 @@
               </div>
             </div>
 
-            <div id="dpanel-tv" class="hidden space-y-2.5">
-              <div class="flex items-center justify-between flex-wrap gap-2 px-3 py-2 rounded-xl bg-blue-50 border border-blue-200/80 text-xs text-blue-900">
-                <span>TradingView 無料チャート（<strong>TSE:${codeEsc}</strong> / 200日線・出来高・RSI付き）</span>
-                <a href="https://jp.tradingview.com/chart/?symbol=TSE%3A${encodeURIComponent(s.code)}" target="_blank" rel="noopener noreferrer" class="font-extrabold text-blue-700 hover:underline">TradingViewで大きく開く ↗</a>
+            <div id="dpanel-pro" class="hidden space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-[#e5eaf2] text-[11px]">
+                <div class="flex items-center gap-3 flex-wrap font-bold text-slate-600">
+                  <span class="inline-flex items-center gap-1"><span class="w-3.5 h-0.5 bg-orange-500 inline-block"></span>200日線</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-3.5 h-0.5 bg-sky-500 inline-block"></span>25日線</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-3.5 h-0.5 bg-violet-600 inline-block"></span>RSI(14日)</span>
+                </div>
+                <div id="pro-canvas-readout" class="font-bold text-slate-700 tabular-nums">
+                  チャートに触れると25日線・200日線・RSIを表示します
+                </div>
               </div>
-              <div id="tv-container" class="w-full h-[440px] rounded-xl overflow-hidden border border-[#e5eaf2] bg-slate-50 flex flex-col items-center justify-center text-center p-4 text-xs text-slate-500 gap-2">
-                <div>TradingView 本番チャートを読み込んでいます...</div>
-                <div class="text-[11px] text-slate-400">※オフライン環境等で表示されない場合は、上の「TradingViewで大きく開く ↗」または「📊 かんたん解説チャート」をご利用ください。</div>
+              <div id="pro-canvas-wrapper" class="w-full relative rounded-xl border border-[#e5eaf2] bg-white overflow-hidden">
+                <canvas id="detail-pro-canvas" class="block w-full touch-pan-y cursor-crosshair"></canvas>
+              </div>
+            </div>
+
+            <!-- 長期チャート（週足・月足など）を見たいときの公式直通リンク -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+              <span class="text-slate-500">もっと長い期間（1年・5年・週足）を見たいときはこちら：</span>
+              <div class="flex items-center gap-2 flex-wrap">
+                <a href="https://jp.tradingview.com/chart/?symbol=TSE%3A${encodeURIComponent(s.code)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-extrabold transition-colors">
+                  📈 TradingView公式（${codeEsc}） ↗
+                </a>
+                <a href="https://kabutan.jp/stock/chart?code=${encodeURIComponent(s.code)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 font-extrabold transition-colors">
+                  📊 株探チャート ↗
+                </a>
               </div>
             </div>
           </div>
@@ -2314,6 +2332,7 @@
     ========================================================================= */
     let activeCandleSeries = [];
     let activeHoverIdx = -1;
+    let proHoverIdx = -1;
 
     function generate60DayOHLC(s) {
       const count = 60;
@@ -2642,6 +2661,280 @@
       ctx.closePath();
     }
 
+    // 本格テクニカルチャート（ローソク足＋200日線＋25日線＋出来高＋RSI14下段パネル）
+    function initProCanvasChart() {
+      if (!activeCandleSeries.length) return;
+      proHoverIdx = -1;
+      drawProCanvas();
+
+      const canvas = document.getElementById('detail-pro-canvas');
+      if (!canvas) return;
+
+      const handlePointer = clientX => {
+        const rect = canvas.getBoundingClientRect();
+        const x = clientX - rect.left;
+        const padL = 14;
+        const padR = 58;
+        const plotW = rect.width - padL - padR;
+        if (plotW <= 0) return;
+        const idx = Math.floor(((x - padL) / plotW) * activeCandleSeries.length);
+        if (idx >= 0 && idx < activeCandleSeries.length) {
+          proHoverIdx = idx;
+          const d = activeCandleSeries[idx];
+          let ma25Text = '—';
+          if (idx >= 24) {
+            let sum = 0;
+            for (let k = idx - 24; k <= idx; k++) sum += activeCandleSeries[k].close;
+            ma25Text = Math.round(sum / 25).toLocaleString() + '円';
+          }
+          const ro = document.getElementById('pro-canvas-readout');
+          if (ro) {
+            ro.innerHTML = `<span class="text-blue-700">${escapeHtml(d.date)}</span> 終値 <strong>${Math.round(d.close).toLocaleString()}円</strong> / 25日線 <strong class="text-sky-600">${ma25Text}</strong> / 200日線 <strong class="text-orange-600">${Math.round(d.ma200).toLocaleString()}円</strong> / RSI <strong class="text-violet-700">${d.rsi}</strong>`;
+          }
+          drawProCanvas();
+        }
+      };
+
+      canvas.onmousemove = e => handlePointer(e.clientX);
+      canvas.onmouseleave = () => {
+        proHoverIdx = -1;
+        drawProCanvas();
+      };
+      canvas.ontouchstart = e => {
+        if (e.touches && e.touches[0]) handlePointer(e.touches[0].clientX);
+      };
+      canvas.ontouchmove = e => {
+        if (e.touches && e.touches[0]) handlePointer(e.touches[0].clientX);
+      };
+    }
+
+    function drawProCanvas() {
+      const canvas = document.getElementById('detail-pro-canvas');
+      const wrapper = document.getElementById('pro-canvas-wrapper');
+      if (!canvas || !wrapper || !activeCandleSeries.length) return;
+
+      const cssW = Math.max(300, wrapper.clientWidth);
+      const cssH = cssW < 520 ? 390 : 430;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(cssW * dpr);
+      canvas.height = Math.round(cssH * dpr);
+      canvas.style.height = cssH + 'px';
+
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, cssW, cssH);
+
+      const data = activeCandleSeries;
+      const ma25Arr = data.map((_, i) => {
+        if (i < 24) return null;
+        let sum = 0;
+        for (let k = i - 24; k <= i; k++) sum += data[k].close;
+        return sum / 25;
+      });
+
+      const padL = 14, padR = 58, padT = 22, padB = 22;
+      const gap1 = 12, gap2 = 16;
+      const plotW = cssW - padL - padR;
+      const usableH = cssH - padT - padB - gap1 - gap2;
+      const priceH = Math.round(usableH * 0.56);
+      const volH = Math.round(usableH * 0.16);
+      const rsiH = usableH - priceH - volH;
+      const volTop = padT + priceH + gap1;
+      const rsiTop = volTop + volH + gap2;
+
+      let minP = Infinity, maxP = -Infinity, maxV = 0;
+      data.forEach((d, i) => {
+        minP = Math.min(minP, d.low, d.ma200);
+        maxP = Math.max(maxP, d.high, d.ma200);
+        if (ma25Arr[i] != null) {
+          minP = Math.min(minP, ma25Arr[i]);
+          maxP = Math.max(maxP, ma25Arr[i]);
+        }
+        maxV = Math.max(maxV, d.volume);
+      });
+      const pPad = (maxP - minP) * 0.12 || 10;
+      minP -= pPad;
+      maxP += pPad;
+      const safeMaxV = maxV > 0 ? maxV : 1;
+
+      const stepX = plotW / data.length;
+      const candleW = Math.max(2.6, Math.min(8, stepX * 0.62));
+      const yPrice = v => padT + priceH - ((v - minP) / (maxP - minP)) * priceH;
+      const yRsi = v => rsiTop + rsiH - (Math.max(0, Math.min(100, v)) / 100) * rsiH;
+
+      // 1. 価格グリッド
+      ctx.font = '600 10px "Hiragino Sans", sans-serif';
+      ctx.textBaseline = 'middle';
+      for (let i = 0; i <= 4; i++) {
+        const val = minP + ((maxP - minP) / 4) * i;
+        const y = Math.round(yPrice(val)) + 0.5;
+        ctx.strokeStyle = '#edf2f7';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(cssW - padR, y);
+        ctx.stroke();
+
+        ctx.fillStyle = '#64748b';
+        ctx.textAlign = 'left';
+        ctx.fillText(Math.round(val).toLocaleString(), cssW - padR + 6, y);
+      }
+
+      // 2. 出来高セクション区切り
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.moveTo(padL, volTop - 4);
+      ctx.lineTo(cssW - padR, volTop - 4);
+      ctx.stroke();
+      ctx.fillStyle = '#94a3b8';
+      ctx.textAlign = 'left';
+      ctx.fillText('出来高', padL + 2, volTop + 6);
+
+      // 3. ローソク足 & 出来高バー
+      data.forEach((d, i) => {
+        const cx = padL + i * stepX + stepX / 2;
+        const isUp = d.close >= d.open;
+        const strokeCol = isUp ? '#e11d48' : '#2563eb';
+        const volCol = isUp ? 'rgba(225, 29, 72, 0.25)' : 'rgba(37, 99, 235, 0.25)';
+
+        const vh = (d.volume / safeMaxV) * (volH - 8);
+        ctx.fillStyle = volCol;
+        ctx.fillRect(cx - candleW / 2, volTop + volH - vh, candleW, vh);
+
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(cx, yPrice(d.high));
+        ctx.lineTo(cx, yPrice(d.low));
+        ctx.stroke();
+
+        const topY = yPrice(Math.max(d.open, d.close));
+        const botY = yPrice(Math.min(d.open, d.close));
+        ctx.fillStyle = strokeCol;
+        ctx.fillRect(cx - candleW / 2, topY, candleW, Math.max(1.8, botY - topY));
+      });
+
+      // 4. 200日移動平均線（オレンジ）
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 2.2;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      data.forEach((d, i) => {
+        const cx = padL + i * stepX + stepX / 2;
+        const cy = yPrice(d.ma200);
+        if (i === 0) ctx.moveTo(cx, cy);
+        else ctx.lineTo(cx, cy);
+      });
+      ctx.stroke();
+
+      // 5. 25日移動平均線（水色）
+      ctx.strokeStyle = '#0ea5e9';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      let started25 = false;
+      data.forEach((_, i) => {
+        if (ma25Arr[i] == null) return;
+        const cx = padL + i * stepX + stepX / 2;
+        const cy = yPrice(ma25Arr[i]);
+        if (!started25) {
+          ctx.moveTo(cx, cy);
+          started25 = true;
+        } else {
+          ctx.lineTo(cx, cy);
+        }
+      });
+      ctx.stroke();
+
+      // 6. 下段：RSI(14日) パネル（30以下バーゲン帯・70以上過熱帯つき）
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(padL, rsiTop - 5);
+      ctx.lineTo(cssW - padR, rsiTop - 5);
+      ctx.stroke();
+
+      // 過熱帯（70〜100）＆バーゲン帯（0〜30）
+      ctx.fillStyle = 'rgba(249, 115, 22, 0.10)';
+      ctx.fillRect(padL, yRsi(100), plotW, yRsi(70) - yRsi(100));
+      ctx.fillStyle = 'rgba(59, 130, 246, 0.10)';
+      ctx.fillRect(padL, yRsi(30), plotW, yRsi(0) - yRsi(30));
+
+      // RSI基準線（70 / 50 / 30）
+      [70, 50, 30].forEach(lvl => {
+        const y = Math.round(yRsi(lvl)) + 0.5;
+        ctx.save();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = lvl === 70 ? '#fb923c' : lvl === 30 ? '#60a5fa' : '#cbd5e1';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(cssW - padR, y);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = lvl === 70 ? '#ea580c' : lvl === 30 ? '#2563eb' : '#94a3b8';
+        ctx.textAlign = 'left';
+        ctx.fillText(String(lvl), cssW - padR + 6, y);
+      });
+
+      ctx.fillStyle = '#7c3aed';
+      ctx.font = '700 10px "Hiragino Sans", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('RSI(14)', padL + 2, rsiTop + 8);
+
+      // RSI 折れ線
+      ctx.strokeStyle = '#7c3aed';
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      data.forEach((d, i) => {
+        const cx = padL + i * stepX + stepX / 2;
+        const cy = yRsi(d.rsi ?? 50);
+        if (i === 0) ctx.moveTo(cx, cy);
+        else ctx.lineTo(cx, cy);
+      });
+      ctx.stroke();
+
+      // 最新RSIドット
+      const last = data[data.length - 1];
+      const lx = padL + (data.length - 1) * stepX + stepX / 2;
+      const lry = yRsi(last.rsi ?? 50);
+      ctx.beginPath();
+      ctx.arc(lx, lry, 3.8, 0, Math.PI * 2);
+      ctx.fillStyle = '#7c3aed';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+
+      // 7. X軸日付ラベル
+      ctx.fillStyle = '#64748b';
+      ctx.font = '600 10px "Hiragino Sans", sans-serif';
+      ctx.textAlign = 'center';
+      const stepLabel = cssW < 480 ? 15 : 10;
+      for (let i = 0; i < data.length; i += stepLabel) {
+        const cx = padL + i * stepX + stepX / 2;
+        ctx.fillText(data[i].date, cx, cssH - 9);
+      }
+      ctx.fillStyle = '#2563eb';
+      ctx.font = '700 10px "Hiragino Sans", sans-serif';
+      ctx.fillText(last.date, lx, cssH - 9);
+
+      // 8. ホバークロスヘア（全3段を貫通）
+      if (proHoverIdx >= 0 && proHoverIdx < data.length) {
+        const hx = padL + proHoverIdx * stepX + stepX / 2;
+        ctx.save();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(hx, padT);
+        ctx.lineTo(hx, rsiTop + rsiH);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
     // 売上・営業利益 SVG棒グラフ
     function buildEarningsSvg(s) {
       if (!Array.isArray(s.years) || s.years.length === 0 || !Array.isArray(s.revenueHistory) || s.revenueHistory.length === 0) {
@@ -2710,60 +3003,23 @@
     function switchDetailChart(tab) {
       state.detailChartTab = tab;
       const bCustom = document.getElementById('dtab-custom');
-      const bTv = document.getElementById('dtab-tv');
+      const bPro = document.getElementById('dtab-pro');
       const pCustom = document.getElementById('dpanel-custom');
-      const pTv = document.getElementById('dpanel-tv');
+      const pPro = document.getElementById('dpanel-pro');
 
       if (tab === 'custom') {
         bCustom.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-white text-blue-700 shadow-sm transition-all';
-        bTv.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-600 hover:text-slate-900 transition-all';
+        bPro.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-600 hover:text-slate-900 transition-all';
         pCustom.classList.remove('hidden');
-        pTv.classList.add('hidden');
+        pPro.classList.add('hidden');
         requestAnimationFrame(() => drawDetailCanvas());
       } else {
-        bTv.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-white text-blue-700 shadow-sm transition-all';
+        bPro.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-white text-blue-700 shadow-sm transition-all';
         bCustom.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-600 hover:text-slate-900 transition-all';
         pCustom.classList.add('hidden');
-        pTv.classList.remove('hidden');
-        mountTradingView(state.detailCode);
+        pPro.classList.remove('hidden');
+        requestAnimationFrame(() => initProCanvasChart());
       }
-    }
-
-    function mountTradingView(code) {
-      const box = document.getElementById('tv-container');
-      if (!box || box.dataset.loaded === code) return;
-      box.dataset.loaded = code;
-      box.innerHTML = '';
-
-      const wrap = document.createElement('div');
-      wrap.className = 'tradingview-widget-container w-full h-full';
-      const inner = document.createElement('div');
-      inner.className = 'tradingview-widget-container__widget w-full h-full';
-      wrap.appendChild(inner);
-
-      const script = document.createElement('script');
-      script.type = 'text/javascript';
-      script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
-      script.async = true;
-      script.text = JSON.stringify({
-        autosize: true,
-        symbol: `TSE:${code}`,
-        interval: 'D',
-        timezone: 'Asia/Tokyo',
-        theme: 'light',
-        style: '1',
-        locale: 'ja',
-        allow_symbol_change: false,
-        calendar: false,
-        studies: ['MASimple@tv-basicstudies', 'RSI@tv-basicstudies'],
-        studies_overrides: {
-          'moving average.length': 200,
-          'moving average.plot.color': '#f97316'
-        },
-        support_host: 'https://www.tradingview.com'
-      });
-      wrap.appendChild(script);
-      box.appendChild(wrap);
     }
 
     /* =========================================================================
@@ -2954,6 +3210,8 @@
     window.addEventListener('resize', () => {
       if (state.detailCode && state.detailChartTab === 'custom') {
         drawDetailCanvas();
+      } else if (state.detailCode && state.detailChartTab === 'pro') {
+        drawProCanvas();
       }
     });
 
