@@ -1,6 +1,9 @@
 name: Daily Japan Stock Screener Update
 
 on:
+  push:
+    paths:
+      - "RUN_NOW"
 schedule:
 - cron: '0 10 * * 1-5'
 workflow_dispatch:
