@@ -130,27 +130,35 @@ def detail_bucket_key(code: str) -> str:
     return cleaned[:2] if len(cleaned) >= 2 else "00"
 
 
-def compute_rsi_series(close_series: pd.Series, period: int = 14) -> pd.Series:
-    """Wilder法ベースの14日RSIを計算（全上昇時の100・無変動時の50を正確に処理）"""
-    delta = close_series.diff()
+def normalize_website_url(raw: Any) -> Optional[str]:
+    """Yahoo Financeから取得したHP/IRのURLを安全な https:// 形式に正規化する"""
+    if not raw or not isinstance(raw, str):
+        return None
+    s = raw.strip()
+    if not s or " " in s:
+        return None
+    if re.match(r"^https?://", s, flags=re.IGNORECASE):
+        return s
+    # スキーム省略（例: www.example.co.jp）を補完
+    if re.match(r"^[A-Za-z0-9.-]+\.[A-Za-z]{2,}(/.*)?$", s):
+        return f"https://{s}"
+    return None
+
+
+def compute_rsi_series(close: pd.Series, period: int = 14) -> pd.Series:
+    """14日RSI（相対力指数）のSeriesを算出する"""
+    delta = close.diff()
     gain = delta.clip(lower=0.0)
-    loss = -delta.clip(upper=0.0)
+    loss = (-delta).clip(lower=0.0)
     avg_gain = gain.ewm(alpha=1.0 / period, min_periods=period, adjust=False).mean()
     avg_loss = loss.ewm(alpha=1.0 / period, min_periods=period, adjust=False).mean()
-
-    with np.errstate(divide="ignore", invalid="ignore"):
-        rs = avg_gain / avg_loss
-        rsi_vals = np.where(
-            avg_loss == 0,
-            np.where(avg_gain > 0, 100.0, 50.0),
-            100.0 - (100.0 / (1.0 + rs)),
-        )
-    rsi = pd.Series(rsi_vals, index=close_series.index)
-    return rsi.fillna(50.0).clip(0.0, 100.0)
+    rs = avg_gain / avg_loss.replace(0.0, np.nan)
+    rsi = 100.0 - (100.0 / (1.0 + rs))
+    return rsi.fillna(50.0)
 
 
 def find_df_row(df: Optional[pd.DataFrame], candidates: List[str]) -> Optional[pd.Series]:
-    """財務諸表DataFrameから複数候補名に一致する行を返す"""
+    """財務諸表DataFrameから候補名に一致する行を大文字小文字無視で探す"""
     if df is None or not isinstance(df, pd.DataFrame) or df.empty:
         return None
     idx_map = {str(k).strip().lower(): k for k in df.index}
@@ -180,6 +188,44 @@ def get_latest_value(row: Optional[pd.Series]) -> Optional[float]:
         f = safe_float(row[col])
         if f is not None:
             return f
+    return None
+
+
+def translate_en_to_ja(text: str) -> Optional[str]:
+    """英語の会社概要（Yahoo Finance）を無料エンドポイントで自然な日本語へ翻訳（失敗時はNone）"""
+    cleaned = re.sub(r"\s+", " ", str(text or "")).strip()
+    if not cleaned:
+        return None
+    # 長文になりすぎないよう文単位で約650文字以内に整理
+    if len(cleaned) > 650:
+        cut = cleaned[:650]
+        last_dot = cut.rfind(".")
+        cleaned = cut[: last_dot + 1] if last_dot > 200 else cut
+    try:
+        res = requests.get(
+            "https://translate.googleapis.com/translate_a/single",
+            params={
+                "client": "gtx",
+                "sl": "en",
+                "tl": "ja",
+                "dt": "t",
+                "q": cleaned,
+            },
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=10,
+        )
+        if res.ok:
+            data = res.json()
+            if isinstance(data, list) and data and isinstance(data[0], list):
+                ja = "".join(
+                    seg[0]
+                    for seg in data[0]
+                    if isinstance(seg, list) and seg and seg[0]
+                ).strip()
+                if ja:
+                    return ja
+    except Exception:
+        pass
     return None
 
 
@@ -305,8 +351,8 @@ def fetch_jpx_stock_list(existing_cache: Dict[str, Any]) -> List[Dict[str, str]]
                     "business": str(cached.get("business") or "東証上場企業です。"),
                 }
 
-    # 並び順：代表30社 → プライム → スタンダード → グロース（コード昇順）
-    market_rank = {"プライム": 1, "スタンダード": 2, "グロース": 3}
+    # 並び順：代表30社 → グロース → スタンダード → プライム（小型株を優先収集）
+    market_rank = {"グロース": 1, "スタンダード": 2, "プライム": 3}
     priority_order = {c: idx for idx, c in enumerate(PRIORITY_BUSINESS_NOTES.keys())}
 
     ordered = sorted(
@@ -681,6 +727,19 @@ def fetch_single_fundamentals(code: str, latest_price: float, today_str: str) ->
         elif raw_dy <= 15.0:
             dividend_yield = round(raw_dy, 2)
 
+    # 会社概要（事業内容）・公式ホームページ・IRページ・従業員数を取得して日本語化
+    raw_summary = str(info.get("longBusinessSummary") or "").strip()
+    business_ja = translate_en_to_ja(raw_summary) if raw_summary else None
+    business_summary = business_ja or (raw_summary if raw_summary else None)
+
+    website = normalize_website_url(info.get("website"))
+    ir_website = normalize_website_url(info.get("irWebsite"))
+    if not website and ir_website:
+        website = ir_website
+
+    emp_raw = safe_float(info.get("fullTimeEmployees"))
+    employees = int(round(emp_raw)) if (emp_raw is not None and emp_raw > 0) else None
+
     return {
         "fetchedAt": today_str,
         "sharesOutstanding": shares,
@@ -704,6 +763,12 @@ def fetch_single_fundamentals(code: str, latest_price: float, today_str: str) ->
         "revenueHistory": rev_hist,
         "opProfitHistory": op_hist,
         "cfHistory": cf_hist,
+        "business": business_summary,
+        "businessTranslated": bool(business_ja),
+        "website": website,
+        "irWebsite": ir_website,
+        "employees": employees,
+        "profileChecked": True,
     }
 
 
@@ -927,7 +992,11 @@ def build_summary_and_detail(
         market_cap_oku,
     )
 
-    # 1. 一覧画面用の超軽量データ（約3,800社でも約1MBに収まる）
+    website_url = normalize_website_url(funda.get("website")) if funda else None
+    ir_website_url = normalize_website_url(funda.get("irWebsite")) if funda else None
+    employees_cnt = funda.get("employees") if funda else None
+
+    # 1. 一覧画面用の超軽量データ（約3,800社でも約1.1MBに収まる）
     summary_record = {
         "code": code,
         "name": meta["name"],
@@ -958,11 +1027,28 @@ def build_summary_and_detail(
         "fcfPositive": fcf_positive,
         "recommendedScore": recommended_score,
         "fundaReady": funda_ready,
+        "website": website_url,
     }
+
+    # 会社概要テキストを組み立て（代表30社はひとこと紹介＋詳細概要、その他は自動取得した日本語概要）
+    funda_biz = str(funda.get("business") or "").strip() if funda else ""
+    if code in PRIORITY_BUSINESS_NOTES:
+        business_text = f"{meta['business']}\n{funda_biz}" if funda_biz else meta["business"]
+        has_rich_overview = True
+    elif funda_biz:
+        business_text = funda_biz
+        has_rich_overview = True
+    else:
+        business_text = meta["business"]
+        has_rich_overview = False
 
     # 2. 詳細画面用のオンデマンド読み込みデータ（タップした銘柄のバケットだけ取得）
     detail_record = {
-        "business": meta["business"],
+        "business": business_text,
+        "hasRichOverview": has_rich_overview,
+        "website": website_url,
+        "irWebsite": ir_website_url,
+        "employees": employees_cnt,
         "years": years,
         "revenueHistory": rev_hist,
         "opProfitHistory": op_hist,
@@ -1050,7 +1136,8 @@ def main() -> None:
     print(f"📐 テクニカル計算完了：{len(tech_map)}社")
 
     # 5. 今回財務データを更新する銘柄を優先度順に選定（最大 max_funda 社）
-    #    優先順位：①まだ財務未取得の代表株 → ②今日「買いどき/バーゲン」の未取得株 → ③その他の未取得株 → ④14日以上古いキャッシュ
+    #    優先順位：①未取得の代表株 → ②グロース（買いどき優先） → ③スタンダード（買いどき優先） → ④プライム（買いどき優先） → ⑤14日以上古いキャッシュ
+    funda_market_priority = {"グロース": 1, "スタンダード": 2, "プライム": 3}
     missing_targets: List[Tuple[int, str]] = []
     stale_targets: List[Tuple[datetime, str]] = []
 
@@ -1063,11 +1150,20 @@ def main() -> None:
             t_rec = tech_map[c]
             is_priority = c in PRIORITY_BUSINESS_NOTES
             is_hot_timing = (t_rec["ma200DiffPct"] >= 0) and (t_rec["ma200DiffPct"] <= 5.0 or t_rec["rsi"] <= 35)
-            rank = 0 if is_priority else (1 if is_hot_timing else 2)
+            if is_priority:
+                rank = 0
+            else:
+                # 市場の優先度（グロース→スタンダード→プライム）を最優先し、同じ市場内では「買いどき」を先に取得
+                m_prio = funda_market_priority.get(m.get("market", ""), 4)
+                rank = m_prio * 2 - (1 if is_hot_timing else 0)
             missing_targets.append((rank * 100000 + idx, c))
         else:
             fetched_dt = parse_date_safe(cached.get("fetchedAt"))
-            if fetched_dt is None or (today_dt - fetched_dt).days >= args.funda_ttl_days:
+            needs_profile = (not cached.get("profileChecked", False)) or ("website" not in cached)
+            if needs_profile:
+                # すでに財務取得済みでも会社概要・HP URLが未取得の銘柄を順次アップデート
+                stale_targets.append((datetime(2001, 1, 1), c))
+            elif fetched_dt is None or (today_dt - fetched_dt).days >= args.funda_ttl_days:
                 stale_targets.append((fetched_dt or datetime(2000, 1, 1), c))
 
     missing_targets.sort(key=lambda x: x[0])
